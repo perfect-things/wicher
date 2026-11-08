@@ -110,7 +110,8 @@ database. Flow of one switch:
    Put filtering/ordering policy here, not in the controller; it is the one piece that is
    trivially reasonable about in isolation. Each window falls in one category — minimized,
    else hidden app, else other Space (`!onCurrentSpace`), else other display — and each
-   category has a per-profile `Placement` (show / at bottom / hide). Every "at bottom"
+   category has a per-profile `Placement` (show / at bottom / hide). A shown category keeps
+   its recency position in the main group (a fullscreen app is always another Space). Every "at bottom"
    category is merged into one bottom group (`WindowGroups.bottom`), each entry with a note
    saying why (shown faint at the right of a List row). Rows get a `.separator` between the
    groups only when both have entries; there are no section headers. "Other display" means
@@ -292,6 +293,10 @@ At launch `SwitcherController.warmUp()` renders a dummy session into the hidden 
   summon path — App Nap makes cold serial AX cost ~1 s.
 - Ordering is applied at read time in `order(_:)`: per-window recency stamp → app MRU →
   stable enumeration order, so a cached snapshot still reflects fresh MRU.
+  A stamp goes on the app's frontmost on-screen window *that is a row*
+  (`WindowAssembly.frontmostRow`): a fullscreen app's toolbar strips sit above its window
+  at layer 0, and stamping one left the real row unstamped, near the end of the list.
+  An app activated before its Space switch shows its windows is retried briefly (`retryStamp`).
 - AX observers: app-level notifications per app; `kAXUIElementDestroyedNotification` is
   registered **per window** (on an app element it means the app died) — existing windows
   at install, new ones from the `kAXWindowCreated` callback.
@@ -307,7 +312,8 @@ At launch `SwitcherController.warmUp()` renders a dummy session into the hidden 
   panel is not yet key (during the show-delay) and dismisses on outside clicks; the
   **local** monitor handles everything once the panel is key. Both are needed.
 - A tap+release inside `showDelayMs` switches to the previous window without ever drawing
-  the panel — `SwitcherSession` preselects index 1 (forward) for that reason.
+  the panel — `SwitcherSession` preselects index 1 (forward) for that reason, or index 0
+  when the first row isn't the active app's (an active app with no row, e.g. Finder).
 - Discrete presses wrap around the list; auto-repeat while held clamps at the ends.
 - Tab/Left/Right walk both groups in order. In Icons with two rows, Up/Down jump to the
   nearest icon in the other row (`IconGridLayout.item(_:movedRows:)`) and do nothing at the

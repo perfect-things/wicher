@@ -286,4 +286,28 @@ final class WindowAssemblyTests: XCTestCase {
         let r = assemble(facts: [fact(160, pid: 16)], metas: [meta(16, "App")], scans: [:])
         XCTAssertEqual(r.windows.map(\.cgWindowID), [160])
     }
+
+    // MARK: - Recency stamp target
+
+    func testFrontmostRowSkipsFullScreenToolbarStrips() {
+        // Full-screen Music, front to back: two toolbar strips, a 500×500
+        // helper, then the window that is a row. Another app's window is in front.
+        let full = CGSize(width: 1728, height: 1084)
+        let facts = [fact(1, pid: 2),
+                     fact(20244, pid: 1, size: CGSize(width: 1728, height: 32)),
+                     fact(20235, pid: 1, size: CGSize(width: 1728, height: 52)),
+                     fact(19857, pid: 1, size: CGSize(width: 500, height: 500)),
+                     fact(19846, pid: 1, size: full)]
+        XCTAssertEqual(WindowAssembly.frontmostRow(ofPID: 1, facts: facts, rowIDs: [1, 19846]), 19846)
+        XCTAssertNil(WindowAssembly.frontmostRow(ofPID: 1, facts: facts, rowIDs: [1]),
+                     "no row on screen: stamp nothing rather than a strip")
+    }
+
+    func testFrontmostRowWithoutSnapshotTakesFrontmostPlausibleWindow() {
+        let facts = [fact(5, pid: 1, size: CGSize(width: 1728, height: 32)),
+                     fact(6, pid: 1, layer: 3),
+                     fact(7, pid: 1, onscreen: false),
+                     fact(8, pid: 1)]
+        XCTAssertEqual(WindowAssembly.frontmostRow(ofPID: 1, facts: facts, rowIDs: []), 8)
+    }
 }

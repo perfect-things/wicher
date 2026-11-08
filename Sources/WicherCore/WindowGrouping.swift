@@ -133,7 +133,14 @@ enum WindowGrouping {
             case .bottom:
                 if c?.placement(in: profile) != .hide { demoted.append(w) }
             case nil:
-                if let c { byCategory[c, default: []].append(w) } else { groups.main.append(w) }
+                // A category shown in the main group keeps its recency
+                // position: appending it after the plain windows put every
+                // full-screen app (always another Space) behind them.
+                if let c, c.placement(in: profile) != .show {
+                    byCategory[c, default: []].append(w)
+                } else {
+                    groups.main.append(w)
+                }
             }
         }
 

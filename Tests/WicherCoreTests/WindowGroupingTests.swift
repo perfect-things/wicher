@@ -58,14 +58,16 @@ final class WindowGroupingTests: XCTestCase {
         }
         let notes = ["Other Display", "Other Space", "Minimized", "Hidden", "No Windows"]
 
-        var main = normal
+        // Main keeps enumeration order (recency) across shown categories;
+        // app-only entries come after the windows.
+        let order = ["a1", "b1", "a2", "a4", "b2", "a3", "b3", "b4", "b5"]
+        let shown = Set(normal + categories.indices.dropLast()
+            .filter { placements[$0] == .show }.flatMap { categories[$0] })
+        var main = order.filter(shown.contains)
+        if placements[4] == .show { main += categories[4] }
         var bottom: [String] = []
-        for (i, items) in categories.enumerated() {
-            switch placements[i] {
-            case .hide: break
-            case .show: main += items
-            case .showAtBottom: bottom += items.map { "\($0) (\(notes[i]))" }
-            }
+        for (i, items) in categories.enumerated() where placements[i] == .showAtBottom {
+            bottom += items.map { "\($0) (\(notes[i]))" }
         }
         return (main.isEmpty ? [] : ["main: " + main.joined(separator: ",")])
             + (bottom.isEmpty ? [] : ["bottom: " + bottom.joined(separator: ",")])
@@ -89,13 +91,21 @@ final class WindowGroupingTests: XCTestCase {
     func testActiveAppScopeWithoutActivePIDKeepsEverything() {
         let p = profile(scope: .activeApp, minimized: .show, hidden: .show, apps: .show)
         let got = WindowGrouping.groups(for: p, enumeration: fixture, activeAppPID: nil)
-        XCTAssertEqual(shape(got), ["main: a1,b1,a4,b5,a2,a3,b3,b2,b4,A,C"])
+        XCTAssertEqual(shape(got), ["main: a1,b1,a2,a4,b2,a3,b3,b4,b5,A,C"])
     }
 
     func testOnlyABottomGroup() {
         let e = enumeration([window("m", minimized: true)])
         let got = WindowGrouping.groups(for: profile(), enumeration: e, activeAppPID: nil)
         XCTAssertEqual(shape(got), ["bottom: m (Minimized)"])
+    }
+
+    func testShownCategoriesKeepTheirRecencyPosition() {
+        // Rex Beta (here) ← Zen (full screen: another Space) ← Claude (here).
+        let e = enumeration([window("Rex", pid: 1), window("Zen", pid: 2, onCurrentSpace: false),
+                             window("Claude", pid: 3), window("Min", pid: 4, minimized: true)])
+        let got = WindowGrouping.groups(for: profile(minimized: .show), enumeration: e, activeAppPID: 1)
+        XCTAssertEqual(got.main.map(\.title), ["Rex", "Zen", "Claude", "Min"])
     }
 
     func testEmptyEnumerationYieldsNoGroups() {

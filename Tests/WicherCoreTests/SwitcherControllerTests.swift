@@ -33,7 +33,8 @@ final class SwitcherControllerTests: XCTestCase {
         settings.showDelayMs = 60_000
         controller = SwitcherController(windows: fake, settings: settings,
                                         activate: { [unowned self] in activated.append($0.displayTitle) },
-                                        heldModifiers: { [unowned self] in held })
+                                        heldModifiers: { [unowned self] in held },
+                                        frontmostPID: { 1 })
     }
 
     override func tearDown() {

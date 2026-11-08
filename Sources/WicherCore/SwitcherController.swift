@@ -31,6 +31,8 @@ final class SwitcherController: NSObject, SwitcherRowViewDelegate {
     private let activate: @MainActor (WindowInfo) -> Void
     /// The modifier keys physically held now (`NSEvent.modifierFlags`).
     private let heldModifiers: @MainActor () -> NSEvent.ModifierFlags
+    /// The frontmost app's pid when a session opens.
+    private let frontmostPID: @MainActor () -> pid_t?
 
     /// Non-nil exactly while a session is active.
     private(set) var session: SwitcherSession?
@@ -63,11 +65,15 @@ final class SwitcherController: NSObject, SwitcherRowViewDelegate {
     init(windows: WindowSource = WindowEnumerator.shared,
          settings: Settings = .shared,
          activate: @escaping @MainActor (WindowInfo) -> Void = WindowActivator.activate,
-         heldModifiers: @escaping @MainActor () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }) {
+         heldModifiers: @escaping @MainActor () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags },
+         frontmostPID: @escaping @MainActor () -> pid_t? = {
+             NSWorkspace.shared.frontmostApplication?.processIdentifier
+         }) {
         self.windows = windows
         self.settings = settings
         self.activate = activate
         self.heldModifiers = heldModifiers
+        self.frontmostPID = frontmostPID
         contentView = listView
         super.init()
         listView.rowDelegate = self
@@ -159,7 +165,7 @@ final class SwitcherController: NSObject, SwitcherRowViewDelegate {
         contentView = profile.layout == .icons ? gridView : listView
         if panel.contentView !== contentView { panel.contentView = contentView }
         contentView.beginSession(screenSize: screenFrame.size)
-        let activeAppPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let activeAppPID = frontmostPID()
         // Make sure the window currently in front is the most-recent one, so a
         // quick tap selects the genuine previous window (see SwitcherSession.init).
         if let pid = activeAppPID { windows.noteFrontmost(pid: pid) }

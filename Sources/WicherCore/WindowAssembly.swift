@@ -132,6 +132,21 @@ enum WindowAssembly {
         Set(facts.filter { $0.layer == 0 && $0.isOnscreen }.map(\.id))
     }
 
+    /// The window to stamp as `pid`'s most recent: its frontmost on-screen
+    /// layer-0 window that is a row (`rowIDs`). `facts` are front to back.
+    ///
+    /// The frontmost layer-0 window alone is not it: a full-screen app owns
+    /// title-bar / toolbar strips stacked above its window (Music has two),
+    /// and stamping one of those left the real row unstamped — sorted after
+    /// every stamped window, near the end of the list. With no rows known yet
+    /// (no snapshot) it falls back to the frontmost plausible window.
+    static func frontmostRow(ofPID pid: pid_t, facts: [CGWindowFact],
+                             rowIDs: Set<CGWindowID>) -> CGWindowID? {
+        let candidates = facts.filter { $0.pid == pid && $0.layer == 0 && $0.isOnscreen }
+        if rowIDs.isEmpty { return candidates.first(where: \.isPlausibleWindow)?.id }
+        return candidates.first { rowIDs.contains($0.id) }?.id
+    }
+
     /// Layer-0 window bounds, for telling which display a window is on.
     static func windowFrames(_ facts: [CGWindowFact]) -> [CGWindowID: CGRect] {
         var frames: [CGWindowID: CGRect] = [:]

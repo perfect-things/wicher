@@ -243,8 +243,31 @@ final class WindowEnumerator: @unchecked Sendable {
         mruPIDs.removeAll { $0 == pid }
         mruPIDs.insert(pid, at: 0)
         // Record the app's current frontmost window as the most-recent window.
-        if let wid = frontmostWindowID(ofPID: pid) { stampWindow(wid) }
+        if let wid = frontmostWindowID(ofPID: pid) { stampWindow(wid) } else { retryStamp(pid: pid, attempts: 8) }
         scheduleRefresh(pid: pid, after: 0.1)
+    }
+
+    /// An app activated on another Space (a full-screen one, say) is announced
+    /// before the Space switch shows its windows, so nothing on screen is a row
+    /// yet. Try again while it stays the most recently activated app, or its
+    /// window keeps an old stamp and sorts behind windows used since. If none
+    /// shows up (activated without a Space switch), stamp its first row that
+    /// is neither minimized nor hidden: it is still the app you just used.
+    @MainActor private func retryStamp(pid: pid_t, attempts: Int) {
+        guard attempts > 0 else {
+            lock.lock()
+            let row = snapshot?.windows.first { $0.pid == pid && !$0.isMinimized && !$0.isAppHidden }
+            lock.unlock()
+            if let wid = row?.cgWindowID { stampWindow(wid) }
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in
+            MainActor.assumeIsolated {   // main queue
+                guard mruPIDs.first == pid else { return }
+                if let wid = frontmostWindowID(ofPID: pid) { stampWindow(wid) }
+                else { retryStamp(pid: pid, attempts: attempts - 1) }
+            }
+        }
     }
 
     /// Record that a specific window just became frontmost.
@@ -706,8 +729,8 @@ final class WindowEnumerator: @unchecked Sendable {
     /// `resolvingSpaces` also sets `isOrderedOut` and `isInCurrentSpace` — one
     /// window-server call per plausible off-screen window plus one for the
     /// displays' current Spaces, so not on the summon path (`reconcile`).
-    func windowFacts(resolvingSpaces: Bool = true) -> [CGWindowFact] {
-        let options: CGWindowListOption = [.optionAll, .excludeDesktopElements]
+    func windowFacts(options: CGWindowListOption = [.optionAll, .excludeDesktopElements],
+                     resolvingSpaces: Bool = true) -> [CGWindowFact] {
         guard let infos = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else {
             return []
         }
@@ -742,20 +765,15 @@ final class WindowEnumerator: @unchecked Sendable {
         return facts
     }
 
-    /// The frontmost normal window id owned by `pid`, if any is on screen.
-    private func frontmostWindowID(ofPID pid: pid_t) -> CGWindowID? {
-        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-        guard let infos = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else {
-            return nil
-        }
-        for info in infos {
-            guard let number = info[kCGWindowNumber as String] as? CGWindowID,
-                  let owner = info[kCGWindowOwnerPID as String] as? pid_t, owner == pid,
-                  let layer = info[kCGWindowLayer as String] as? Int, layer == 0
-            else { continue }
-            return number
-        }
-        return nil
+    /// `pid`'s frontmost on-screen window that is a row (see
+    /// `WindowAssembly.frontmostRow`), if any is on screen.
+    @MainActor private func frontmostWindowID(ofPID pid: pid_t) -> CGWindowID? {
+        lock.lock()
+        let rowIDs = Set(snapshot?.windows.compactMap(\.cgWindowID) ?? [])
+        lock.unlock()
+        let facts = windowFacts(options: [.optionOnScreenOnly, .excludeDesktopElements],
+                                resolvingSpaces: false)
+        return WindowAssembly.frontmostRow(ofPID: pid, facts: facts, rowIDs: rowIDs)
     }
 
     // MARK: - wicher's own windows

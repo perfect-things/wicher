@@ -29,9 +29,11 @@ struct SwitcherSession {
     private var selectableIndexes: [Int] = []   // indexes into rows that are .item
     private var selectionPos = 0                // index into selectableIndexes
 
-    /// Preselects index 1 going forward (the previous window), so a quick
-    /// tap+release switches back without the panel ever being drawn; going
-    /// backward preselects the last row.
+    /// Going forward preselects the previous window, so a quick tap+release
+    /// switches back without the panel ever being drawn: index 1 when the
+    /// first row is the active app's (the window you are in), else index 0 —
+    /// an active app with no row (Finder with no windows) would otherwise skip
+    /// the real previous window. Going backward preselects the last row.
     init(profile: SwitcherProfile, enumeration: Enumeration, activeAppPID: pid_t?,
          display: DisplayLayout? = nil, exceptions: ExceptionRules = .none, forward: Bool) {
         self.profile = profile
@@ -41,7 +43,12 @@ struct SwitcherSession {
         self.exceptions = exceptions
         rebuildRows()
         let count = selectableIndexes.count
-        selectionPos = forward ? min(1, max(count - 1, 0)) : max(count - 1, 0)
+        let firstIsActive: Bool = {
+            guard let activeAppPID, let first = selectableIndexes.first,
+                  case let .item(info, _, _) = rows[first] else { return true }
+            return info.pid == activeAppPID
+        }()
+        selectionPos = forward ? min(firstIsActive ? 1 : 0, max(count - 1, 0)) : max(count - 1, 0)
     }
 
     // MARK: - Selection

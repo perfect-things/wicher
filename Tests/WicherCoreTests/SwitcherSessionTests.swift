@@ -31,6 +31,12 @@ final class SwitcherSessionTests: XCTestCase {
         XCTAssertEqual(s.selectedWindow?.title, "w1")
     }
 
+    func testForwardPreselectsFirstItemWhenActiveAppHasNoRow() {
+        // Finder active with no windows: the first row is already the previous window.
+        let s = session(three, activeAppPID: 42)
+        XCTAssertEqual(s.selectedWindow?.title, "w0")
+    }
+
     func testForwardWithSingleItemSelectsIt() {
         XCTAssertEqual(session([window("only")]).selectedRowIndex, 0)
     }
