@@ -29,7 +29,7 @@ struct GeneralPane: View {
                 SettingToggle("Change selection on scroll", isOn: $settings.selectOnScroll)
                 ValueSlider(title: "Show panel after",
                             subtitle: "A quick tap-and-release within the delay switches to the previous window without showing the panel — like ⌘Tab.",
-                            value: $settings.showDelayMs, range: 0...400, unit: "ms")
+                            value: $settings.showDelayMs, range: 0...1000, step: 10, unit: "ms")
             }
 
             // Window detection on macOS is mostly undocumented behavior, and

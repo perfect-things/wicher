@@ -188,7 +188,7 @@ struct ValueSlider: View {
                 Text("\(value) \(unit)")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
-                    .frame(width: 52, alignment: .trailing)
+                    .frame(width: 64, alignment: .trailing)
             }
         } label: {
             SettingLabel(title, hint: subtitle, info: info)
