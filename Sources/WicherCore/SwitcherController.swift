@@ -205,6 +205,10 @@ final class SwitcherController: NSObject, SwitcherRowViewDelegate {
 
     private func showPanelNow() {
         guard session != nil, !panelShown else { return }
+        // A refresh that finished during the show-delay was held back (see
+        // `windowsRefreshed`); take it now — it is often the summon's own scan,
+        // with the Dock's badges — keeping the selection by window.
+        if let latest = windows.latestSnapshot() { _ = session?.update(enumeration: latest) }
         renderRows()
         panel.makeKeyAndOrderFront(nil)
         panelShown = true

@@ -101,8 +101,12 @@ final class SwitcherListView: NSView, SwitcherContentView {
 
     // MARK: - Content
 
+    /// Settings → Appearance → List → Show badges, read when a session begins.
+    private var showsBadges = true
+
     func beginSession(screenSize: CGSize) {
         let settings = Settings.shared
+        showsBadges = settings.listShowsBadges
         sessionMetrics = HUDMetrics.make(iconSize: settings.iconSize,
                                          textSize: settings.textSize,
                                          rowPadding: settings.rowPadding,
@@ -182,7 +186,8 @@ final class SwitcherListView: NSView, SwitcherContentView {
                 view.configure(icon: info.appIcon,
                                title: attributedTitle(info.displayTitle, ranges: ranges),
                                appName: info.appName,
-                               note: note)
+                               note: note,
+                               badge: showsBadges ? info.badge : nil)
                 view.isHidden = false
                 rowViews[rowIndex] = view
                 items += 1

@@ -31,6 +31,8 @@ final class Settings {
         static let legacyBackgroundSurface = "backgroundSurface"
         static let legacyHighlightSurface = "highlightSurface"
         static let showAppNames = "showAppNames"
+        static let listShowsBadges = "listShowsBadges"
+        static let iconsShowsBadges = "iconsShowsBadges"
         static let panelWidthPercent = "panelWidthPercent"
         /// Before the width was a share of the screen; migrated in `init`.
         static let legacyPanelWidthScale = "panelWidthScale"
@@ -50,6 +52,7 @@ final class Settings {
         static let rowPadding = 5
         static let panelWidthPercent = HUDMetrics.defaultWidthPercent
         static let showAppNames = true
+        static let showsBadges = true
         static let showDelayMs = 200
         static let gridIconSize = 100
         static let gridTextSize = 14
@@ -72,6 +75,8 @@ final class Settings {
             Key.showDelayMs: Default.showDelayMs,
             Key.showMenuBarIcon: true,
             Key.showAppNames: Default.showAppNames,
+            Key.listShowsBadges: Default.showsBadges,
+            Key.iconsShowsBadges: Default.showsBadges,
             Key.gridIconSize: Default.gridIconSize,
             Key.gridTextSize: Default.gridTextSize,
             Key.gridIconSpacing: Default.gridIconSpacing,
@@ -100,6 +105,8 @@ final class Settings {
             panelWidthPercent = Default.panelWidthPercent
         }
         showAppNames = defaults.bool(forKey: Key.showAppNames)
+        listShowsBadges = defaults.bool(forKey: Key.listShowsBadges)
+        iconsShowsBadges = defaults.bool(forKey: Key.iconsShowsBadges)
         rowPadding = defaults.integer(forKey: Key.rowPadding).clamped(to: HUDMetrics.paddingRange)
         gridIconSize = defaults.integer(forKey: Key.gridIconSize).clamped(to: IconGridLayout.iconRange)
         gridTextSize = defaults.integer(forKey: Key.gridTextSize).clamped(to: IconGridLayout.textRange)
@@ -213,6 +220,23 @@ final class Settings {
     /// icon + title. Part of `HUDMetrics`, so it applies on the next open.
     var showAppNames: Bool {
         didSet { store(showAppNames, oldValue, Key.showAppNames) }
+    }
+
+    /// Each layout's notification badges: the Dock's badge for a window's app,
+    /// on its icon (see `DockBadges`). Applied when a session begins.
+    var listShowsBadges: Bool {
+        didSet { store(listShowsBadges, oldValue, Key.listShowsBadges) }
+    }
+
+    var iconsShowsBadges: Bool {
+        didSet { store(iconsShowsBadges, oldValue, Key.iconsShowsBadges) }
+    }
+
+    func showsBadges(for layout: SwitcherLayout) -> Bool {
+        switch layout {
+        case .list: listShowsBadges
+        case .icons: iconsShowsBadges
+        }
     }
 
     /// Vertical padding above/below each row's content, in points.
@@ -351,13 +375,13 @@ final class Settings {
     var isListLayoutDefault: Bool {
         iconSize == Default.iconSize && textSize == Default.textSize && rowPadding == Default.rowPadding
             && panelWidthPercent == Default.panelWidthPercent && showAppNames == Default.showAppNames
-            && listSurfaces.looksLike(.defaultList)
+            && listShowsBadges == Default.showsBadges && listSurfaces.looksLike(.defaultList)
     }
 
     var isIconsLayoutDefault: Bool {
         gridIconSize == Default.gridIconSize && gridTextSize == Default.gridTextSize
             && gridIconSpacing == Default.gridIconSpacing && gridIconPadding == Default.gridIconPadding
-            && iconsSurfaces.looksLike(.defaultIcons)
+            && iconsShowsBadges == Default.showsBadges && iconsSurfaces.looksLike(.defaultIcons)
     }
 
     /// Back to `Default`, and the stored values removed, so a later change of
@@ -368,8 +392,10 @@ final class Settings {
         rowPadding = Default.rowPadding
         panelWidthPercent = Default.panelWidthPercent
         showAppNames = Default.showAppNames
+        listShowsBadges = Default.showsBadges
         listSurfaces = .defaultList
-        forget(Key.iconSize, Key.textSize, Key.rowPadding, Key.panelWidthPercent, Key.showAppNames, Key.listSurfaces)
+        forget(Key.iconSize, Key.textSize, Key.rowPadding, Key.panelWidthPercent, Key.showAppNames,
+               Key.listShowsBadges, Key.listSurfaces)
     }
 
     func resetIconsLayout() {
@@ -377,8 +403,10 @@ final class Settings {
         gridTextSize = Default.gridTextSize
         gridIconSpacing = Default.gridIconSpacing
         gridIconPadding = Default.gridIconPadding
+        iconsShowsBadges = Default.showsBadges
         iconsSurfaces = .defaultIcons
-        forget(Key.gridIconSize, Key.gridTextSize, Key.gridIconSpacing, Key.gridIconPadding, Key.iconsSurfaces)
+        forget(Key.gridIconSize, Key.gridTextSize, Key.gridIconSpacing, Key.gridIconPadding,
+               Key.iconsShowsBadges, Key.iconsSurfaces)
     }
 
     private func forget(_ keys: String...) {

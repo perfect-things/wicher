@@ -99,6 +99,20 @@ final class PreviewGeometryTests: XCTestCase {
         XCTAssertLessThanOrEqual(small.panel.width, 288 * IconGridLayout.maxScreenFraction + 0.5)
     }
 
+    func testBadgeOnlyWhenShown() {
+        let m = HUDMetrics.make(iconSize: 44, textSize: 16, rowPadding: 5)
+        XCTAssertNil(PreviewGeometry.list(m, width: 288, screenWidth: 1440, bottomReserve: 0).badge)
+        let list = PreviewGeometry.list(m, width: 288, screenWidth: 1440, bottomReserve: 0, showsBadges: true)
+        let badge = try! XCTUnwrap(list.badge)
+        let icon = list.icons[PreviewGeometry.badgedIndex]
+        XCTAssertGreaterThan(badge.maxX, icon.midX, "on the right of its icon")
+        XCTAssertLessThan(badge.minY, icon.midY, "at the top")
+        XCTAssertEqual(badge.height, BadgeGeometry.height(iconSize: 44) * list.scale, accuracy: 0.01, "to scale")
+        let icons = PreviewGeometry.icons(iconSize: 100, padding: 8, textSize: 14, spacing: 10, width: 288,
+                                          screenWidth: 1440, bottomReserve: 0, showsBadges: true)
+        XCTAssertNotNil(icons.badge)
+    }
+
     func testZeroPaddingMeansNoHighlight() {
         XCTAssertNil(icons(padding: 0).highlight)
         XCTAssertNotNil(icons(padding: 1).highlight)

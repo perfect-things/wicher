@@ -31,6 +31,7 @@ struct AppearancePane: View {
                 ValueSlider(title: "Text size", value: $settings.textSize,
                             range: HUDMetrics.textRange, unit: "pt")
                 SettingToggle("Show app names on the left", isOn: $settings.showAppNames)
+                SettingToggle("Show badges", isOn: $settings.listShowsBadges)
             } header: {
                 ResettableHeader(title: "List", caption: Self.scaleCaption(listScale),
                                  isDefault: settings.isListLayoutDefault, reset: settings.resetListLayout)
@@ -48,6 +49,7 @@ struct AppearancePane: View {
                             range: IconGridLayout.spacingRange, unit: "pt")
                 ValueSlider(title: "Text size", value: $settings.gridTextSize,
                             range: IconGridLayout.textRange, unit: "pt")
+                SettingToggle("Show badges", isOn: $settings.iconsShowsBadges)
             } header: {
                 ResettableHeader(title: "Icons", caption: Self.scaleCaption(iconsScale),
                                  isDefault: settings.isIconsLayoutDefault, reset: settings.resetIconsLayout)

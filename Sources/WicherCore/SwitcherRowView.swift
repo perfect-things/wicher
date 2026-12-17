@@ -29,6 +29,9 @@ final class SwitcherRowView: NSView {
     private let noteField = NSTextField(labelWithString: "")
     /// The selection highlight, behind the content; made on first selection.
     private var highlightView: SurfaceView?
+    /// The app's Dock badge over the icon; made for the first one.
+    private var badgeView: BadgeView?
+    private var badgeSize = CGSize.zero
     /// Set on mouse-down inside this row, so a drag that merely *ends* over
     /// a row does not activate it.
     private var pressed = false
@@ -69,8 +72,24 @@ final class SwitcherRowView: NSView {
 
     required init?(coder: NSCoder) { preconditionFailure("not used") }
 
-    func configure(icon: NSImage?, title: NSAttributedString, appName: String, note: String? = nil) {
+    private func makeBadgeView() -> BadgeView {
+        let view = BadgeView()
+        addSubview(view, positioned: .above, relativeTo: iconView)
+        badgeView = view
+        return view
+    }
+
+    /// `badge`: the app's Dock badge, or nil for none (or badges off).
+    func configure(icon: NSImage?, title: NSAttributedString, appName: String, note: String? = nil,
+                   badge: String? = nil) {
         iconView.image = icon
+        if let badge {
+            let view = badgeView ?? makeBadgeView()
+            badgeSize = view.configure(label: badge, iconSize: metrics.iconSize)
+            view.isHidden = false
+        } else {
+            badgeView?.isHidden = true
+        }
         titleField.attributedStringValue = title
         appField.stringValue = appName
         noteField.stringValue = note ?? ""   // pooled: a main-group row must lose the last one's
@@ -92,6 +111,7 @@ final class SwitcherRowView: NSView {
             iconX = appField.frame.maxX + HUDMetrics.appToIcon
         }
         iconView.frame = centered(iconX, metrics.iconSize, metrics.iconSize)
+        badgeView?.frame = BadgeGeometry.frame(iconFrame: iconView.frame, size: badgeSize, flipped: isFlipped)
         let titleX = iconView.frame.maxX + HUDMetrics.iconToTitle
         var titleEnd = bounds.width - HUDMetrics.rowTrailingInset
         if !noteField.isHidden {

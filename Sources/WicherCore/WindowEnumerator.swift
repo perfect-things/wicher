@@ -144,6 +144,19 @@ final class WindowEnumerator: @unchecked Sendable {
     private var screenSizes: [CGSize] = []
     /// wicher's own windows, read from `NSApp` on the main thread.
     private var selfWindowsCache: [SelfWindow] = []
+    /// The Dock's badges by bundle id, from the last full pass (see
+    /// `DockBadges`); applied to rows in `order`, so a cached snapshot still
+    /// shows the latest.
+    var dockBadges: [String: String] = [:]
+    /// Bundle ids by app URL, for the Dock's items: reading a bundle is file IO.
+    private var bundleIDsByURL: [URL: String] = [:]
+    /// Whether full passes read the Dock's badges: a layout shows them. Set
+    /// from the main thread (`AppController`); read on the scan queue.
+    var readsBadges: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return readsBadgesValue }
+        set { lock.lock(); readsBadgesValue = newValue; if !newValue { dockBadges = [:] }; lock.unlock() }
+    }
+    var readsBadgesValue = true
 
     // MARK: - Refresh machinery (main thread only)
 
@@ -398,6 +411,25 @@ final class WindowEnumerator: @unchecked Sendable {
                         takenAt: snap.takenAt)
     }
 
+    /// The Dock's badges, read into `dockBadges`. Full passes only: the Dock
+    /// posts nothing when a badge changes, and this is ~20 round trips.
+    private func readDockBadges(timeout: TimeInterval) {
+        let items = DockBadges.readItems(timeout: timeout)
+        lock.lock()
+        var known = bundleIDsByURL
+        lock.unlock()
+        let badges = DockBadges.badges(from: items) { url in
+            if let id = known[url] { return id }
+            let id = Bundle(url: url)?.bundleIdentifier
+            if let id { known[url] = id }
+            return id
+        }
+        lock.lock()
+        bundleIDsByURL = known
+        if readsBadgesValue { dockBadges = badges }
+        lock.unlock()
+    }
+
     /// Applies the current MRU ordering to a snapshot.
     @MainActor private func order(_ snap: Snapshot) -> Enumeration {
         let ordered = snap.windows.enumerated().sorted { lhs, rhs in
@@ -412,8 +444,11 @@ final class WindowEnumerator: @unchecked Sendable {
         }.map { $0.element }
 
         let orderedApps = snap.appsWithoutWindows.sorted { mruRank($0.pid) < mruRank($1.pid) }
-        return Enumeration(windows: ordered,
-                           appsWithoutWindows: orderedApps,
+        lock.lock()
+        let badges = dockBadges
+        lock.unlock()
+        return Enumeration(windows: DockBadges.apply(badges, to: ordered),
+                           appsWithoutWindows: DockBadges.apply(badges, to: orderedApps),
                            currentSpaceWindowIDs: snap.currentSpaceWindowIDs,
                            windowFrames: snap.windowFrames)
     }
@@ -514,6 +549,7 @@ final class WindowEnumerator: @unchecked Sendable {
         lock.lock()
         fullScanAt = snap.takenAt
         lock.unlock()
+        if readsBadges { readDockBadges(timeout: timeout) }
         return snap
     }
 

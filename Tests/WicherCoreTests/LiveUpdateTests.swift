@@ -26,6 +26,13 @@ final class LiveUpdateTests: XCTestCase {
         XCTAssertEqual(s.selectedWindow?.key, .window(2))
     }
 
+    func testABadgeChangeRedraws() {
+        var s = session([win("A", id: 1), win("B", id: 2)])
+        var badged = win("B", id: 2)
+        badged.badge = "3"
+        XCTAssertTrue(s.update(enumeration: enumeration([win("A", id: 1), badged])))
+    }
+
     func testRetitledWindowStaysSelectedAndRedraws() {
         var s = session([win("A", id: 1), win("B", id: 2)])
         XCTAssertTrue(s.update(enumeration: enumeration([win("A", id: 1), win("B — edited", id: 2)])))
@@ -200,6 +207,20 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(stored.contains("panelWidthScale"), "\(stored)")
         XCTAssertEqual(Settings(defaults: defaults, screenWidth: 800).panelWidthPercent, 35,
                        "converted once, not again on another screen")
+    }
+
+    func testBadgesDefaultOnAndReset() {
+        let settings = Settings(defaults: defaults)
+        XCTAssertTrue(settings.listShowsBadges)
+        XCTAssertTrue(settings.iconsShowsBadges)
+        settings.iconsShowsBadges = false
+        XCTAssertFalse(Settings(defaults: defaults).iconsShowsBadges)
+        XCTAssertFalse(settings.isIconsLayoutDefault)
+        XCTAssertTrue(settings.isListLayoutDefault, "each layout has its own")
+        XCTAssertFalse(settings.showsBadges(for: .icons))
+        settings.resetIconsLayout()
+        XCTAssertTrue(settings.iconsShowsBadges)
+        XCTAssertTrue(settings.isIconsLayoutDefault)
     }
 
     func testDefaultSizes() {

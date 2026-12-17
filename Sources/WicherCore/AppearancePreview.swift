@@ -92,6 +92,7 @@ final class AppearancePreviewView: NSView {
     private var highlight: SurfaceView?
     private var iconViews: [NSImageView] = []
     private var barViews: [NSView] = []
+    private var badgeView: BadgeView?
     private var inputs: Inputs?
     /// What `layout` last drew: SwiftUI calls `update` on every render of
     /// the pane, and touching views when nothing changed kept the hosting
@@ -213,6 +214,21 @@ final class AppearancePreviewView: NSView {
             view.layer?.backgroundColor = (lightText ? NSColor.white : NSColor.black)
                 .withAlphaComponent(bar.secondary ? 0.5 : 0.85).cgColor
         }
+        drawBadge(geometry.badge)
+    }
+
+    private func drawBadge(_ frame: CGRect?) {
+        guard let frame else { badgeView?.isHidden = true; return }
+        let view = badgeView ?? {
+            let view = BadgeView()
+            badgeView = view
+            return view
+        }()
+        // Above the icons and bars, which are pooled and may be added later.
+        if canvas.subviews.last !== view { canvas.addSubview(view, positioned: .above, relativeTo: nil) }
+        view.configure(label: PreviewGeometry.badgeLabel, iconSize: frame.height / BadgeGeometry.heightFraction)
+        view.frame = frame
+        view.isHidden = false
     }
 
     private func makeHighlight(_ surface: SurfaceAppearance) -> SurfaceView {
@@ -342,7 +358,8 @@ struct LayoutPreviews: View {
                    textSize: settings.gridTextSize, spacing: settings.gridIconSpacing)
         }
         return PreviewSpec(sizes: sizes, screenWidth: resources.screenWidth,
-                           bottomReserve: SurfaceControls.height + Self.controlsInset)
+                           bottomReserve: SurfaceControls.height + Self.controlsInset,
+                           showsBadges: settings.showsBadges(for: layout))
     }
 }
 

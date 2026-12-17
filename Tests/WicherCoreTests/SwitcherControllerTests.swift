@@ -86,6 +86,22 @@ final class SwitcherControllerTests: XCTestCase {
         XCTAssertEqual(activated, ["B"], "a quick tap commits what was preselected")
     }
 
+    /// A refresh held back during the show-delay (often the summon's own
+    /// scan, with the Dock's badges) is taken when the panel comes up.
+    func testRefreshHeldBackDuringTheDelayIsTakenWhenThePanelShows() {
+        controller.hotKey(profile: optionTab, forward: true, pressed: true)
+        var badged = window("B", pid: 2, wid: 20)
+        badged.badge = "3"
+        fake.current = enumeration([window("A", pid: 1, wid: 10), badged, window("C", pid: 3, wid: 30)])
+        NotificationCenter.default.post(name: WindowEnumerator.didRefresh, object: fake)
+        controller.perform(.type("b"))   // typing shows the panel
+        let badges = controller.session?.rows.compactMap { row -> String? in
+            if case let .item(window, _, _) = row { return window.badge }
+            return nil
+        }
+        XCTAssertEqual(badges, ["3"])
+    }
+
     func testRefreshReachesAShownPanel() {
         settings.showDelayMs = 0
         controller.hotKey(profile: optionTab, forward: true, pressed: true)

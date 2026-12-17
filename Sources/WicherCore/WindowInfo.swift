@@ -21,6 +21,8 @@ struct WindowInfo {
     let isAppOnly: Bool
     let cgWindowID: CGWindowID?
     var onCurrentSpace: Bool
+    /// The app's Dock badge, set at read time from `DockBadges`; nil for none.
+    var badge: String?
 
     init(pid: pid_t,
          bundleID: String?,

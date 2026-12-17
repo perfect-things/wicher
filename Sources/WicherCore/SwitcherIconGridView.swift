@@ -34,6 +34,8 @@ final class SwitcherIconGridView: NSView, SwitcherContentView {
     private var cellPool: [SwitcherIconCellView] = []
 
     private var iconSize = 96
+    /// Settings → Appearance → Icons → Show badges, read when a session begins.
+    private var showsBadges = true
     private var padding = 8
     private var textSize = 13
     private var spacing = 12
@@ -93,6 +95,7 @@ final class SwitcherIconGridView: NSView, SwitcherContentView {
 
     func beginSession(screenSize: CGSize) {
         let settings = Settings.shared
+        showsBadges = settings.iconsShowsBadges
         iconSize = settings.gridIconSize
         padding = settings.gridIconPadding
         textSize = settings.gridTextSize
@@ -165,7 +168,8 @@ final class SwitcherIconGridView: NSView, SwitcherContentView {
             cell.isSelected = false
             cell.configure(icon: info.appIcon, iconSize: layoutInfo.iconSize,
                            cornerRadius: layoutInfo.highlightCornerRadius,
-                           showsHighlight: layoutInfo.padding > 0)
+                           showsHighlight: layoutInfo.padding > 0,
+                           badge: showsBadges ? info.badge : nil)
             cell.frame = layoutInfo.cellFrames[i]
             cell.isHidden = false
         }
@@ -277,6 +281,9 @@ final class SwitcherIconCellView: NSView {
     private var showsHighlight = true
     /// Made on first selection.
     private var highlightView: SurfaceView?
+    /// The app's Dock badge over the icon; made for the first one.
+    private var badgeView: BadgeView?
+    private var badgeSize = CGSize.zero
     /// Set on mouse-down inside this cell, so a drag that merely *ends*
     /// over it does not activate it.
     private var pressed = false
@@ -300,8 +307,16 @@ final class SwitcherIconCellView: NSView {
 
     /// Without padding the highlight would be all behind the icon — but for
     /// the glow glass spills past its edge — so there is none.
-    func configure(icon: NSImage?, iconSize: CGFloat, cornerRadius: CGFloat, showsHighlight: Bool) {
+    func configure(icon: NSImage?, iconSize: CGFloat, cornerRadius: CGFloat, showsHighlight: Bool,
+                   badge: String? = nil) {
         iconView.image = icon
+        if let badge {
+            let view = badgeView ?? makeBadgeView()
+            badgeSize = view.configure(label: badge, iconSize: iconSize)
+            view.isHidden = false
+        } else {
+            badgeView?.isHidden = true
+        }
         self.showsHighlight = showsHighlight
         self.iconSize = iconSize
         self.cornerRadius = cornerRadius
@@ -314,6 +329,14 @@ final class SwitcherIconCellView: NSView {
         iconView.frame = NSRect(x: ((bounds.width - iconSize) / 2).rounded(),
                                 y: ((bounds.height - iconSize) / 2).rounded(),
                                 width: iconSize, height: iconSize)
+        badgeView?.frame = BadgeGeometry.frame(iconFrame: iconView.frame, size: badgeSize, flipped: isFlipped)
+    }
+
+    private func makeBadgeView() -> BadgeView {
+        let view = BadgeView()
+        addSubview(view, positioned: .above, relativeTo: iconView)
+        badgeView = view
+        return view
     }
 
     /// The highlight style is read here, so a change shows the next time the

@@ -116,7 +116,7 @@ struct SwitcherSession {
             switch row {
             case .separator: return "-"
             case let .item(info, _, note):
-                return "i:\(info.key):\(info.displayTitle):\(info.appName):\(note ?? "")"
+                return "i:\(info.key):\(info.displayTitle):\(info.appName):\(note ?? ""):\(info.badge ?? "-")"
             }
         }
     }

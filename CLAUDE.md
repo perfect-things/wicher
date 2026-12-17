@@ -98,7 +98,9 @@ database. Flow of one switch:
      mirroring the title, so searching doesn't grow the panel. Its glyphs are SF Symbols.
    While the panel is shown it observes `WindowEnumerator.didRefresh` and calls
    `SwitcherSession.update(enumeration:)`, which keeps the selection by `WindowInfo.key`.
-   Never before the panel is shown — a quick tap must commit the preselected window.
+   Never before the panel is shown — a quick tap must commit the preselected window —
+   but when the panel appears it takes `latestSnapshot()` once, so a refresh that landed
+   during the show-delay (often the summon's own scan, with the Dock's badges) isn't lost.
 4. **`WindowEnumerator`** (singleton) — *collects* AX + CGWindowList input, keeps a
    background snapshot fresh via AX observers, owns the caches and MRU, and produces the
    **Copy Diagnostics** dump (`diagnosticsReport()`, Settings → General; in
@@ -337,6 +339,15 @@ At launch `SwitcherController.warmUp()` renders a dummy session into the hidden 
   (`WindowAssembly.frontmostRow`): a fullscreen app's toolbar strips sit above its window
   at layer 0, and stamping one left the real row unstamped, near the end of the list.
   An app activated before its Space switch shows its windows is retried briefly (`retryStamp`).
+- **Dock badges** (`DockBadges`): read from the Dock's AX tree (`AXStatusLabel` and
+  `AXURL` on each `AXApplicationDockItem`, one batched read per item, ~35 ms for the Dock)
+  at the end of each **full pass** only, and only while a layout's "Show badges" is on
+  (`WindowEnumerator.readsBadges`, set by `AppController`). The Dock posts no notification
+  when a badge changes, so this is polling; never add it to `enumerate()` / `reconcile`.
+  The map (bundle id → label; "" is a dot) is applied to rows in `order(_:)`, every window
+  of an app getting its badge, and is part of `SwitcherSession`'s change signature so an
+  open panel redraws. Drawn by `BadgeView` at `BadgeGeometry`'s frame (top-right of the
+  icon's visible shape, height from the icon size); the previews show one on Mail.
 - AX observers: app-level notifications per app; `kAXUIElementDestroyedNotification` is
   registered **per window** (on an app element it means the app died) — existing windows
   at install, new ones from the `kAXWindowCreated` callback.

@@ -23,6 +23,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         setupStatusItem()
         switcher.onOpenSettings = { [weak self] in self?.settings.show() }
         SystemHotKeyOverride.shared.recoverAndInstallSignalHandlers()
+        WindowEnumerator.shared.readsBadges = Settings.shared.listShowsBadges || Settings.shared.iconsShowsBadges
         WindowEnumerator.shared.start()
         switcher.warmUp()
         observeAppActivation()
@@ -143,6 +144,11 @@ final class AppController: NSObject, NSApplicationDelegate {
             self?.registerHotKeys()
         }
         Settings.observe({ Settings.shared.appearanceMode }) { AppearanceManager.apply($0) }
+        Settings.observe({ Settings.shared.listShowsBadges || Settings.shared.iconsShowsBadges }) { reads in
+            WindowEnumerator.shared.readsBadges = reads
+            // Read them now rather than at the next full pass, up to 5 s away.
+            if reads { WindowEnumerator.shared.scheduleRefresh(after: 0) }
+        }
         Settings.observe({ Settings.shared.showMenuBarIcon }) { [weak self] visible in
             self?.statusItem?.isVisible = visible
         }

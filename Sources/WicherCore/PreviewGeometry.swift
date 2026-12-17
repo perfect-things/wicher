@@ -31,6 +31,8 @@ struct PreviewGeometry: Equatable {
     let highlightCornerRadius: CGFloat
     let icons: [CGRect]
     let bars: [Bar]
+    /// The fake badge (`badgeLabel`, on `badgedIndex`'s icon), when shown.
+    let badge: CGRect?
 
     /// Above the panel, and between it and `bottomReserve`.
     static let margin: CGFloat = 14
@@ -39,6 +41,9 @@ struct PreviewGeometry: Equatable {
     static let iconsItemCount = 5
     /// As in the real panel, the second item is preselected.
     static let selectedIndex = 1
+    /// The fake item with a Dock badge, and its label (Mail, "3").
+    static let badgedIndex = 2
+    static let badgeLabel = "3"
     /// Bars are a text line's height times this (roughly its x-height).
     static let barHeightFraction: CGFloat = 0.5
     static let minBarHeight: CGFloat = 1.5
@@ -50,7 +55,7 @@ struct PreviewGeometry: Equatable {
     /// The List layout's preview, `width` wide, for a `screenWidth`-point
     /// display. `bottomReserve`: room left under the panel (the controls).
     static func list(_ metrics: HUDMetrics, width: CGFloat, screenWidth: CGFloat,
-                     bottomReserve: CGFloat) -> PreviewGeometry {
+                     bottomReserve: CGFloat, showsBadges: Bool = false) -> PreviewGeometry {
         let s = scale(width: width, screenWidth: screenWidth)
         let m = metrics
         let count = listItemCount
@@ -85,14 +90,15 @@ struct PreviewGeometry: Equatable {
                                width: rowWidth, height: m.rowHeight)
         return make(scale: s, width: width, bottomReserve: bottomReserve, panelSize: panelSize,
                     panelCornerRadius: m.panelCornerRadius, highlight: highlight,
-                    highlightCornerRadius: m.rowCornerRadius, icons: icons, bars: bars)
+                    highlightCornerRadius: m.rowCornerRadius, icons: icons, bars: bars,
+                    badge: showsBadges ? badgeFrame(icons) : nil)
     }
 
     /// The Icons layout's preview; see `list`. The layout is made here, for
     /// `iconsItemCount` icons on a `screenWidth`-point display, so the
     /// shrink-to-fit rule applies as it would on screen.
     static func icons(iconSize: Int, padding: Int, textSize: Int, spacing: Int, width: CGFloat,
-                      screenWidth: CGFloat, bottomReserve: CGFloat) -> PreviewGeometry {
+                      screenWidth: CGFloat, bottomReserve: CGFloat, showsBadges: Bool = false) -> PreviewGeometry {
         let s = scale(width: width, screenWidth: screenWidth)
         let layout = IconGridLayout.make(iconSize: iconSize, padding: padding, textSize: textSize,
                                          spacing: spacing, itemCount: iconsItemCount,
@@ -111,10 +117,20 @@ struct PreviewGeometry: Equatable {
             ? layout.cellFrames[selectedIndex] : nil
         return make(scale: s, width: width, bottomReserve: bottomReserve, panelSize: layout.panelSize,
                     panelCornerRadius: layout.panelCornerRadius, highlight: highlight,
-                    highlightCornerRadius: layout.highlightCornerRadius, icons: icons, bars: [title])
+                    highlightCornerRadius: layout.highlightCornerRadius, icons: icons, bars: [title],
+                    badge: showsBadges ? badgeFrame(icons) : nil)
     }
 
     /// Zero, so nothing is drawn, for a width or screen not known yet.
+    /// The fake badge on `badgedIndex`'s icon, full size; one digit's text is
+    /// well inside a circle, so its width needs no measuring.
+    private static func badgeFrame(_ icons: [CGRect]) -> CGRect? {
+        guard icons.indices.contains(badgedIndex) else { return nil }
+        let icon = icons[badgedIndex]
+        let size = BadgeGeometry.size(iconSize: icon.width, label: badgeLabel, textWidth: 0)
+        return BadgeGeometry.frame(iconFrame: icon, size: size, flipped: true)
+    }
+
     static func scale(width: CGFloat, screenWidth: CGFloat) -> CGFloat {
         guard width.isFinite, width > 0, screenWidth.isFinite, screenWidth > 0 else { return 0 }
         return width / screenWidth
@@ -130,7 +146,7 @@ struct PreviewGeometry: Equatable {
     /// Scales the panel-relative, full-size parts and centers the panel.
     private static func make(scale s: CGFloat, width: CGFloat, bottomReserve: CGFloat, panelSize: CGSize,
                              panelCornerRadius: CGFloat, highlight: CGRect?, highlightCornerRadius: CGFloat,
-                             icons: [CGRect], bars: [Bar]) -> PreviewGeometry {
+                             icons: [CGRect], bars: [Bar], badge: CGRect?) -> PreviewGeometry {
         func scaled(_ r: CGRect) -> CGRect {
             CGRect(x: r.minX * s, y: r.minY * s, width: r.width * s, height: r.height * s)
         }
@@ -145,7 +161,8 @@ struct PreviewGeometry: Equatable {
             highlight: highlight.map(scaled),
             highlightCornerRadius: highlightCornerRadius * s,
             icons: icons.map(scaled),
-            bars: bars.map { Bar(frame: scaled($0.frame), secondary: $0.secondary, onHighlight: $0.onHighlight) })
+            bars: bars.map { Bar(frame: scaled($0.frame), secondary: $0.secondary, onHighlight: $0.onHighlight) },
+            badge: badge.map(scaled))
     }
 }
 
@@ -161,14 +178,17 @@ struct PreviewSpec: Equatable {
     var sizes: Sizes
     var screenWidth: CGFloat
     var bottomReserve: CGFloat
+    var showsBadges = false
 
     func geometry(width: CGFloat) -> PreviewGeometry {
         switch sizes {
         case let .list(metrics):
-            .list(metrics, width: width, screenWidth: screenWidth, bottomReserve: bottomReserve)
+            .list(metrics, width: width, screenWidth: screenWidth, bottomReserve: bottomReserve,
+                  showsBadges: showsBadges)
         case let .icons(iconSize, padding, textSize, spacing):
             .icons(iconSize: iconSize, padding: padding, textSize: textSize, spacing: spacing,
-                   width: width, screenWidth: screenWidth, bottomReserve: bottomReserve)
+                   width: width, screenWidth: screenWidth, bottomReserve: bottomReserve,
+                   showsBadges: showsBadges)
         }
     }
 

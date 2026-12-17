@@ -43,6 +43,8 @@ Apple Silicon, macOS 26+. Needs only **Accessibility** access (no Screen Recordi
 - **Appearance**: each layout has a live, to-scale preview, and its own background and
   selection highlight for Light and Dark mode — Glass, Clear glass, Blurred or Solid,
   each with a tint. With the theme on System, both modes are shown side by side.
+- **Badges**: icons show the app's notification badge from the Dock ("Show badges", on by
+  default, per layout).
 
 ## Build
 

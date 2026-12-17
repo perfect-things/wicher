@@ -37,7 +37,12 @@ extension WindowEnumerator {
         lock.lock()
         let age = snapshot.map { Date().timeIntervalSince($0.takenAt) }
         let cachedTitles = caches.titles.count
+        let badges = dockBadges
+        let readsBadges = readsBadgesValue
         lock.unlock()
+        out += "Dock badges (\(readsBadges ? "read" : "off")): "
+            + (badges.isEmpty ? "none" : badges.sorted { $0.key < $1.key }.map { "\($0.key)=\"\($0.value)\"" }
+                .joined(separator: ", ")) + "\n"
         out += "snapshot age: \(age.map { String(format: "%.2fs", $0) } ?? "none"), cached titles: \(cachedTitles)\n\n"
 
         // Regular apps, plus menu-bar apps that own something window-like —
