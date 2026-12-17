@@ -139,8 +139,8 @@ struct SurfaceAppearance: Codable, Equatable, Sendable {
     /// The Icons layout's default panel: frosted glass, tinted mid gray in
     /// Light mode and charcoal in Dark.
     static let defaultIconsBackground = SurfaceAppearance(
-        light: Surface(style: .frostedGlass, tint: Tint(color: .midGray, opacity: 93)),
-        dark: Surface(style: .frostedGlass, tint: Tint(color: .charcoal, opacity: 54)))
+        light: Surface(style: .frostedGlass, tint: Tint(color: .midGray, opacity: 90)),
+        dark: Surface(style: .frostedGlass, tint: Tint(color: .charcoal, opacity: 50)))
     /// The Icons layout's default highlight: clear glass, tinted silver in
     /// Light mode and a paler gray in Dark.
     static let defaultIconsHighlight = SurfaceAppearance(
