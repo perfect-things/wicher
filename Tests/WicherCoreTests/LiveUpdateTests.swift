@@ -229,7 +229,7 @@ final class SettingsTests: XCTestCase {
                        [44, 5, 40, 16])
         XCTAssertTrue(settings.showAppNames)
         XCTAssertEqual([settings.gridIconSize, settings.gridIconPadding, settings.gridIconSpacing, settings.gridTextSize],
-                       [128, 8, 10, 14])
+                       [128, 9, 10, 14])
         XCTAssertEqual(settings.showDelayMs, 200)
     }
 

@@ -15,13 +15,12 @@ final class SurfaceStyleTests: XCTestCase {
         let list = LayoutSurfaces.defaultList, icons = LayoutSurfaces.defaultIcons
         XCTAssertEqual([list.background.light, list.background.dark, list.highlight.light, list.highlight.dark],
                        [glass, glass, glass, glass])
-        XCTAssertEqual(icons.background.light, Surface(style: .frostedGlass, tint: Tint(color: .paleBlueGray, opacity: 46)))
-        XCTAssertEqual(icons.background.dark.style, .frostedGlass)
-        XCTAssertEqual(icons.background.dark.tint.opacity, 0)
-        XCTAssertEqual(icons.highlight.light, Surface(style: .blurred, tint: Tint(color: .darkGray, opacity: 68)))
-        XCTAssertEqual(icons.highlight.dark, Surface(style: .blurred, tint: Tint(color: .lightGray, opacity: 50)))
+        XCTAssertEqual(icons.background.light, Surface(style: .frostedGlass, tint: Tint(color: .midGray, opacity: 90)))
+        XCTAssertEqual(icons.background.dark, Surface(style: .frostedGlass, tint: Tint(color: .charcoal, opacity: 50)))
+        XCTAssertEqual(icons.highlight.light, Surface(style: .clearGlass, tint: Tint(color: .silver, opacity: 80)))
+        XCTAssertEqual(icons.highlight.dark, Surface(style: .clearGlass, tint: Tint(color: .paleGray, opacity: 50)))
         XCTAssertEqual(RGBColor.gray.red * 255, 0x88, accuracy: 0.001)
-        XCTAssertEqual(RGBColor.paleBlueGray.blue * 255, 0xF1, accuracy: 0.001)
+        XCTAssertEqual(RGBColor.paleGray.green * 255, 0xE7, accuracy: 0.001)
         XCTAssertEqual(LayoutSurfaces.default(for: .icons), .defaultIcons)
     }
 

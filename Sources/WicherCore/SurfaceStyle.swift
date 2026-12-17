@@ -41,12 +41,14 @@ struct RGBColor: Codable, Equatable, Sendable {
     static let white = RGBColor(red: 1, green: 1, blue: 1)
     /// #888888
     static let gray = RGBColor(red: 136.0 / 255, green: 136.0 / 255, blue: 136.0 / 255)
-    /// #666868
-    static let darkGray = RGBColor(red: 0x66 / 255.0, green: 0x68 / 255.0, blue: 0x68 / 255.0)
-    /// #A4A6A6
-    static let lightGray = RGBColor(red: 0xA4 / 255.0, green: 0xA6 / 255.0, blue: 0xA6 / 255.0)
-    /// #EAECF1
-    static let paleBlueGray = RGBColor(red: 0xEA / 255.0, green: 0xEC / 255.0, blue: 0xF1 / 255.0)
+    /// #959595
+    static let midGray = RGBColor(red: 0x95 / 255.0, green: 0x95 / 255.0, blue: 0x95 / 255.0)
+    /// #4F4F4F
+    static let charcoal = RGBColor(red: 0x4F / 255.0, green: 0x4F / 255.0, blue: 0x4F / 255.0)
+    /// #C7C7C7
+    static let silver = RGBColor(red: 0xC7 / 255.0, green: 0xC7 / 255.0, blue: 0xC7 / 255.0)
+    /// #E1E7E7
+    static let paleGray = RGBColor(red: 0xE1 / 255.0, green: 0xE7 / 255.0, blue: 0xE7 / 255.0)
 
     init(red: Double, green: Double, blue: Double) {
         self.red = red
@@ -134,16 +136,16 @@ struct SurfaceAppearance: Codable, Equatable, Sendable {
     static let defaultHighlight = SurfaceAppearance(
         light: Surface(style: .glass, tint: Tint(color: .white, opacity: 0)),
         dark: Surface(style: .glass, tint: Tint(color: .white, opacity: 0)))
-    /// The Icons layout's default panel: frosted glass, tinted a pale blue-gray
-    /// in Light mode, untinted in Dark.
+    /// The Icons layout's default panel: frosted glass, tinted mid gray in
+    /// Light mode and charcoal in Dark.
     static let defaultIconsBackground = SurfaceAppearance(
-        light: Surface(style: .frostedGlass, tint: Tint(color: .paleBlueGray, opacity: 46)),
-        dark: Surface(style: .frostedGlass, tint: Tint(color: .black, opacity: 0)))
-    /// The Icons layout's default highlight: a blurred tile, dark gray in
-    /// Light mode and light gray in Dark.
+        light: Surface(style: .frostedGlass, tint: Tint(color: .midGray, opacity: 93)),
+        dark: Surface(style: .frostedGlass, tint: Tint(color: .charcoal, opacity: 54)))
+    /// The Icons layout's default highlight: clear glass, tinted silver in
+    /// Light mode and a paler gray in Dark.
     static let defaultIconsHighlight = SurfaceAppearance(
-        light: Surface(style: .blurred, tint: Tint(color: .darkGray, opacity: 68)),
-        dark: Surface(style: .blurred, tint: Tint(color: .lightGray, opacity: 50)))
+        light: Surface(style: .clearGlass, tint: Tint(color: .silver, opacity: 80)),
+        dark: Surface(style: .clearGlass, tint: Tint(color: .paleGray, opacity: 50)))
 }
 
 /// A layout's two surfaces. Each layout (List, Icons) has its own, in

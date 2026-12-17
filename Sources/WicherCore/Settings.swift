@@ -57,7 +57,7 @@ final class Settings {
         static let gridIconSize = 128
         static let gridTextSize = 14
         static let gridIconSpacing = 10
-        static let gridIconPadding = 8
+        static let gridIconPadding = 9
     }
 
     /// `screenWidth`: the main screen's, by default; it turns a stored old

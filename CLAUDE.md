@@ -234,9 +234,9 @@ modes, then removed. `SurfaceView` rebuilds its effect view when the current mod
 differs from the one it built; the switcher calls `refresh()` on its backdrop and
 highlights as they're shown, since a hidden panel isn't guaranteed an appearance
 callback across a Light/Dark switch. The defaults (`LayoutSurfaces.defaultList` / `.defaultIcons`): the List's panel and
-highlight are untinted Glass in both modes; the Icons' panel is Frosted glass, #EAECF1 at 46%
-in Light and untinted in Dark, and its highlight is Blurred, #666868 at 68% in Light and
-#A4A6A6 at 50% in Dark. The panel's content must be the glass's `contentView`, so a
+highlight are untinted Glass in both modes; the Icons' panel is Frosted glass, #959595 at 90%
+in Light and #4F4F4F at 50% in Dark, and its highlight is Clear glass, #C7C7C7 at 80% in
+Light and #E1E7E7 at 50% in Dark. The panel's content must be the glass's `contentView`, so a
 style change re-parents `SurfaceView.content` into a new effect view. Glass doesn't
 render in an offscreen snapshot. Text stays readable via `TextContrast`: labels get
 an `appearance` override (aqua/darkAqua) when the tints they sit on come out the
