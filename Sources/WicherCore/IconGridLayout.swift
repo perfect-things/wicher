@@ -73,8 +73,10 @@ struct IconGridLayout: Equatable {
     static let separatorThickness: CGFloat = 1
     /// The visible shape of a macOS app icon, as a share of the image's side.
     static let iconShapeFraction: CGFloat = 824.0 / 1024
-    /// That shape's corner radius, as a share of the image's side.
-    static let iconCornerFraction: CGFloat = 185.4 / 1024
+    /// That shape's corner radius (continuous), as a share of the image's
+    /// side: measured on the icons macOS 26+ draws, rounder than the older
+    /// grid's 185.4. Too small, and the highlight's ring swells at the corners.
+    static let iconCornerFraction: CGFloat = 213.0 / 1024
 
     /// A single row of `count` icons.
     static func make(iconSize: Int, padding: Int, textSize: Int, spacing: Int, itemCount count: Int,
