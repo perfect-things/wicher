@@ -70,6 +70,12 @@ final class SurfaceView: NSView {
         apply()
     }
 
+    /// Draws the current mode's look again. The switcher's panel and
+    /// highlights call it as they are shown: a window that stays hidden
+    /// through a Light/Dark switch isn't guaranteed an appearance callback,
+    /// and with a style per mode it would open in the other mode's material.
+    func refresh() { apply() }
+
     override func layout() {
         super.layout()
         updateShadowPath()

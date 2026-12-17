@@ -353,13 +353,147 @@ struct SettingsRowStyle: LabeledContentStyle {
 struct SettingsToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         LabeledContent {
-            // Small: regular is too big beside the sliders and pop-ups.
+            // Small: regular is too big beside the sliders and pop-ups. The
+            // switch keeps the label for VoiceOver; the visible copy is hidden
+            // from it, or the title was read twice.
             Toggle(isOn: configuration.$isOn) { configuration.label }
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
         } label: {
-            configuration.label
+            configuration.label.accessibilityHidden(true)
         }
+    }
+}
+
+// MARK: - Segmented control
+
+/// The panes' segmented control: AppKit's, in macOS 27's `.tabs` role, which
+/// draws the selection as a Liquid Glass capsule that swells while pressed —
+/// every other role (and SwiftUI's segmented Picker) fills it with the accent
+/// color. On macOS 26 a capsule with a clear selected bezel comes closest.
+/// Each segment can carry an image beside its title, which SwiftUI's
+/// segmented Picker drops.
+struct GlassSegmentedControl<Value: Hashable>: View {
+    struct Segment {
+        var value: Value
+        var title: String
+        var image: NSImage?
+    }
+
+    let accessibilityLabel: String
+    let segments: [Segment]
+    @Binding var selection: Value
+
+    var body: some View {
+        Control(accessibilityLabel: accessibilityLabel, segments: segments, selection: $selection)
+            // Large: a full capsule, as in System Settings; regular is squarer.
+            // Set here: SwiftUI hands its control size to the AppKit control.
+            .controlSize(.large)
+    }
+}
+
+private struct Control<Value: Hashable>: NSViewRepresentable {
+    typealias Segment = GlassSegmentedControl<Value>.Segment
+
+    let accessibilityLabel: String
+    let segments: [Segment]
+    @Binding var selection: Value
+
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        let control = NSSegmentedControl(labels: [], trackingMode: .selectOne,
+                                         target: context.coordinator, action: #selector(Coordinator.changed(_:)))
+        if #available(macOS 27.0, *) {
+            control.role = .tabs
+        } else {
+            control.borderShape = .capsule
+            control.selectedSegmentBezelColor = .clear
+        }
+        return control
+    }
+
+    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+        context.coordinator.parent = self
+        // Segments are synced here, not only in `makeNSView`, so a caller whose
+        // segments change sees them. Images compare by identity: callers pass
+        // cached ones (`SwitcherLayout.glyph`), so nothing is reset per render.
+        if control.segmentCount != segments.count { control.segmentCount = segments.count }
+        for (i, segment) in segments.enumerated() {
+            if control.label(forSegment: i) != segment.title { control.setLabel(segment.title, forSegment: i) }
+            if control.image(forSegment: i) !== segment.image {
+                control.setImage(segment.image, forSegment: i)
+                control.setImageScaling(.scaleProportionallyDown, forSegment: i)
+            }
+        }
+        control.setAccessibilityLabel(accessibilityLabel)
+        let index = segments.firstIndex { $0.value == selection } ?? -1
+        if control.selectedSegment != index { control.selectedSegment = index }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    @MainActor final class Coordinator: NSObject {
+        var parent: Control
+        init(parent: Control) { self.parent = parent }
+
+        @objc func changed(_ control: NSSegmentedControl) {
+            guard parent.segments.indices.contains(control.selectedSegment) else { return }
+            parent.selection = parent.segments[control.selectedSegment].value
+        }
+    }
+}
+
+extension SwitcherLayout {
+    /// Extra space between a glyph and its title, in points.
+    static let glyphTitleGap: CGFloat = 4
+
+    /// The layout control's label.
+    var shortTitle: String {
+        switch self {
+        case .list: "List"
+        case .icons: "Icons"
+        }
+    }
+
+    /// A small drawing of the panel: rows (icon + title) for List, a row of
+    /// icons over a title line for Icons. A template, so it takes the
+    /// control's text color. Made once per layout.
+    @MainActor var glyph: NSImage { Self.glyphs[self] ?? NSImage() }
+
+    @MainActor private static let glyphs = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.drawGlyph()) })
+
+    private func drawGlyph() -> NSImage {
+        // Drawn at the size the control shows images (not scaled down, which
+        // thickened every line), in points: 18 × 14, plus a transparent margin
+        // on the right — the control's own gap to the title is tight.
+        let image = NSImage(size: NSSize(width: 18 + Self.glyphTitleGap, height: 14), flipped: true) { _ in
+            NSColor.black.setFill()
+            NSColor.black.setStroke()
+            func box(_ r: NSRect, _ radius: CGFloat) {
+                NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius).fill()
+            }
+            func outline(_ r: NSRect) {
+                let path = NSBezierPath(roundedRect: r, xRadius: 3, yRadius: 3)
+                path.lineWidth = 1.1
+                path.stroke()
+            }
+            switch self {
+            case .list:
+                outline(NSRect(x: 0.55, y: 0.55, width: 16.9, height: 12.9))
+                for (i, length) in [8.0, 6, 7].enumerated() {
+                    let y = 3.4 + CGFloat(i) * 2.7
+                    box(NSRect(x: 3.2, y: y, width: 2, height: 1.6), 0.5)
+                    box(NSRect(x: 6.4, y: y + 0.3, width: length, height: 1), 0.5)
+                }
+            case .icons:
+                outline(NSRect(x: 0.55, y: 1.55, width: 16.9, height: 10.9))
+                for x in [3.2, 7.5, 11.8] { box(NSRect(x: x, y: 3.9, width: 3, height: 3), 0.8) }
+                box(NSRect(x: 6.5, y: 8.8, width: 5, height: 1), 0.5)
+            }
+            return true
+        }
+        image.isTemplate = true
+        // No accessibility description: the segment's title already names it.
+        return image
     }
 }

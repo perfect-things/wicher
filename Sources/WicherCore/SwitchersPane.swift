@@ -58,12 +58,11 @@ private struct ProfileRows: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)
-            Picker("Layout", selection: $profile.layout) {
-                ForEach(SwitcherLayout.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .fixedSize()
+            GlassSegmentedControl(
+                accessibilityLabel: "Layout",
+                segments: SwitcherLayout.allCases.map { .init(value: $0, title: $0.shortTitle, image: $0.glyph) },
+                selection: $profile.layout)
+                .fixedSize()
             if isRemovable {
                 Button { model.removeProfile(profile.id) } label: {
                     Label("Remove Switcher", systemImage: "trash").labelStyle(.iconOnly)
@@ -151,12 +150,10 @@ private struct SegmentedPicker<E: CaseIterable & Hashable>: View where E.AllCase
         // short of the trailing edge, and a long hint pushes it onto a line
         // of its own.
         LabeledContent {
-            Picker(title, selection: $selection) {
-                ForEach(E.allCases, id: \.self) { Text(label($0)).tag($0) }
-            }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .fixedSize()
+            GlassSegmentedControl(accessibilityLabel: title,
+                                  segments: E.allCases.map { .init(value: $0, title: label($0)) },
+                                  selection: $selection)
+                .fixedSize()
         } label: {
             SettingLabel(title, hint: hint)
         }

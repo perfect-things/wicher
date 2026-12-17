@@ -111,6 +111,7 @@ final class SwitcherListView: NSView, SwitcherContentView {
                                          showAppNames: settings.showAppNames)
         screenHeight = screenSize.height
         backdrop.surface = settings.listSurfaces.background
+        backdrop.refresh()
         applyTextAppearance()
     }
 

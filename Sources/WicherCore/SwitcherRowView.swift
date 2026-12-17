@@ -115,6 +115,7 @@ final class SwitcherRowView: NSView {
             highlightView = highlightView
                 ?? SurfaceView.highlight(in: self, surface: surface, cornerRadius: metrics.rowCornerRadius)
             highlightView?.surface = surface
+            highlightView?.refresh()
         }
         highlightView?.isHidden = !isSelected
         let text = SurfaceView.textAppearance(.list, selected: isSelected)

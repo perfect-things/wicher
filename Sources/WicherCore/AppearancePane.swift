@@ -91,39 +91,19 @@ private struct ResettableHeader: View {
     }
 }
 
-/// System / Light / Dark as a segmented control with a symbol and a title in
-/// each segment. AppKit's: SwiftUI's segmented Picker drops the images.
-private struct ThemePicker: NSViewRepresentable {
+/// System / Light / Dark, each with its symbol.
+private struct ThemePicker: View {
     @Binding var mode: AppearanceMode
 
-    func makeNSView(context: Context) -> NSSegmentedControl {
-        let modes = AppearanceMode.allCases
-        let control = NSSegmentedControl(labels: modes.map(\.title), trackingMode: .selectOne,
-                                         target: context.coordinator, action: #selector(Coordinator.changed(_:)))
-        for (i, mode) in modes.enumerated() {
-            control.setImage(NSImage(systemSymbolName: mode.symbol, accessibilityDescription: nil), forSegment: i)
-            control.setImageScaling(.scaleProportionallyDown, forSegment: i)
-        }
-        control.setAccessibilityLabel("Theme")
-        return control
+    var body: some View {
+        GlassSegmentedControl(
+            accessibilityLabel: "Theme",
+            segments: AppearanceMode.allCases.map { .init(value: $0, title: $0.title, image: Self.images[$0] ?? nil) },
+            selection: $mode)
     }
 
-    func updateNSView(_ control: NSSegmentedControl, context: Context) {
-        context.coordinator.mode = $mode
-        let index = AppearanceMode.allCases.firstIndex(of: mode) ?? 0
-        if control.selectedSegment != index { control.selectedSegment = index }
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(mode: $mode) }
-
-    @MainActor final class Coordinator: NSObject {
-        var mode: Binding<AppearanceMode>
-        init(mode: Binding<AppearanceMode>) { self.mode = mode }
-
-        @objc func changed(_ control: NSSegmentedControl) {
-            let modes = AppearanceMode.allCases
-            guard modes.indices.contains(control.selectedSegment) else { return }
-            mode.wrappedValue = modes[control.selectedSegment]
-        }
-    }
+    /// Made once: the control compares segment images by identity.
+    private static let images = Dictionary(uniqueKeysWithValues: AppearanceMode.allCases.map {
+        ($0, NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil))
+    })
 }

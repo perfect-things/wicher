@@ -35,6 +35,8 @@ final class PreviewResources {
     }
 
     /// The display the previews are shown on: its width, and its picture.
+    /// Called when the pane appears, when its window changes screens and when
+    /// displays change (resolution, arrangement), so neither goes stale.
     func show(on screen: NSScreen?) {
         guard let screen = screen ?? NSScreen.main else { return }
         if screen.frame.width != screenWidth { screenWidth = screen.frame.width }
@@ -418,18 +420,24 @@ struct PreviewScreenTracker: NSViewRepresentable {
     func updateNSView(_ view: TrackerView, context: Context) {}
 
     final class TrackerView: NSView {
-        private var observer: NSObjectProtocol?
+        private var observers: [NSObjectProtocol] = []
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if let observer { NotificationCenter.default.removeObserver(observer) }
-            observer = nil
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
             guard let window else { return }
             PreviewResources.shared.show(on: window.screen)
-            observer = NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification,
-                                                              object: window, queue: .main) { [weak window] _ in
+            let update: @Sendable (Notification) -> Void = { [weak window] _ in
                 MainActor.assumeIsolated { PreviewResources.shared.show(on: window?.screen) }
             }
+            let center = NotificationCenter.default
+            observers = [
+                center.addObserver(forName: NSWindow.didChangeScreenNotification, object: window,
+                                   queue: .main, using: update),
+                center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil,
+                                   queue: .main, using: update),
+            ]
         }
     }
 }

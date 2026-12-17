@@ -99,6 +99,7 @@ final class SwitcherIconGridView: NSView, SwitcherContentView {
         spacing = settings.gridIconSpacing
         maxPanelWidth = (screenSize.width * IconGridLayout.maxScreenFraction).rounded(.down)
         backdrop.surface = settings.iconsSurfaces.background
+        backdrop.refresh()
         applyTextAppearance()
     }
 
@@ -324,6 +325,7 @@ final class SwitcherIconCellView: NSView {
             highlightView = highlightView ?? SurfaceView.highlight(in: self, surface: surface, cornerRadius: cornerRadius)
             highlightView?.cornerRadius = cornerRadius
             highlightView?.surface = surface
+            highlightView?.refresh()
         }
         highlightView?.isHidden = !visible
     }

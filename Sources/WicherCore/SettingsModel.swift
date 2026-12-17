@@ -56,12 +56,6 @@ final class SettingsModel {
     @ObservationIgnored private var trustTimer: Timer?
 
     init() {
-        // For checking a pane by hand: `open Wicher.app --args -settingsPane appearance`
-        // (the argument domain; nothing is stored).
-        if let raw = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["settingsPane"]
-            as? String, let pane = SettingsPane(rawValue: raw) {
-            self.pane = pane
-        }
         Settings.observe({ Settings.shared.profiles.map(\.combo) }) { [weak self] _ in
             self?.refreshShortcutNotes()
         }

@@ -148,8 +148,14 @@ how loginwindow & co. get in) and a shallow scan of the Applications folders; it
 when the query or sources change (not in `body`), and icons load off the main thread (`AppIcons`,
 placeholder until then — a name-only app's lookup walks every running app). The shortcut button is a SwiftUI `Button`
 over the `ShortcutRecorder` model.
-The Appearance pane's Theme is an AppKit `NSSegmentedControl` (`ThemePicker`: SwiftUI's
-segmented Picker drops images). Each layout section opens with **previews**
+Segmented controls in Settings (Theme, a switcher's layout and scope, window placements)
+are `GlassSegmentedControl` (`SettingsRows`): an AppKit `NSSegmentedControl` in macOS 27's
+`.tabs` role, large, whose selection is a Liquid Glass capsule — every other role, and
+SwiftUI's segmented Picker, fill it with the accent color, and SwiftUI's drops segment
+images. Its control size is set from SwiftUI (`.controlSize(.large)`): SwiftUI overrides
+the AppKit control's own. On macOS 26 it falls back to a capsule with a clear selected
+bezel. The layout segments carry `SwitcherLayout.glyph`, small template drawings of each
+panel (18 × 14 pt, drawn at that size: scaled down, the lines thickened). Each layout section opens with **previews**
 (`AppearancePreview.swift`): two side by side (Light, Dark) when the theme is System, else
 one, each a scaled-down slice of the display — scale = preview width ÷ width of the
 screen the Settings window is on — with a fake panel drawn from the real
@@ -163,8 +169,6 @@ bottom-right corner holds that mode's Panel / Highlight material + tint
 `AppearancePreviewView` computes its geometry from its own bounds in `layout()`, redrawing
 only when its inputs or width change — measuring the width into `@State` and sizing from
 it, or touching views on every `updateNSView`, sent the Form into an endless layout loop.
-`open Wicher.app --args -settingsPane appearance` opens Settings on a pane (argument
-domain; nothing stored) — handy for checking a pane by hand.
 The window sets `autorecalculatesKeyViewLoop`: the sidebar and the pane are separate hosting
 views, and without it AppKit's key-view loop is computed for the first pane only — on the
 others Tab/Shift-Tab skipped controls or never got back to the sidebar.
@@ -219,7 +223,9 @@ its own pair, `LayoutSurfaces` (`Settings.listSurfaces` / `iconsSurfaces`,
 surfaces too. The old global `backgroundSurface` / `highlightSurface` keys (one style, a
 tint per mode: `LegacySurfaceAppearance`) are migrated once into both layouts and both
 modes, then removed. `SurfaceView` rebuilds its effect view when the current mode's style
-differs from the one it built. The defaults (`LayoutSurfaces.defaultList` / `.defaultIcons`): a Glass panel,
+differs from the one it built; the switcher calls `refresh()` on its backdrop and
+highlights as they're shown, since a hidden panel isn't guaranteed an appearance
+callback across a Light/Dark switch. The defaults (`LayoutSurfaces.defaultList` / `.defaultIcons`): a Glass panel,
 tinted #888888 at 20% in Light and untinted in Dark; the List's highlight is Clear glass,
 white at 20% in Light and untinted in Dark; the Icons' highlight is Glass, #555555 at 100%
 in Light, and Clear glass, white at 20%, in Dark. The panel's content must be the glass's `contentView`, so a
