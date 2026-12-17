@@ -168,6 +168,7 @@ final class AppearancePreviewView: NSView {
         backdrop.forcedDarkMode = dark
         backdrop.surface = surfaces.background
         backdrop.cornerRadius = geometry.panelCornerRadius
+        backdrop.blurScale = geometry.scale
         backdrop.frame = geometry.panel
 
         if let frame = geometry.highlight {
@@ -176,6 +177,7 @@ final class AppearancePreviewView: NSView {
             view.forcedDarkMode = dark
             view.surface = surfaces.highlight
             view.cornerRadius = geometry.highlightCornerRadius
+            view.blurScale = geometry.scale
             view.frame = frame
         } else {
             highlight?.isHidden = true

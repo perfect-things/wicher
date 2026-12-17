@@ -10,7 +10,7 @@ final class SurfaceViewTests: XCTestCase {
         let view = SurfaceView(surface: .defaultBackground, cornerRadius: 10, blending: .behindWindow, castsShadow: true)
         view.frame = NSRect(x: 0, y: 0, width: 200, height: 100)
         view.layoutSubtreeIfNeeded()
-        for style in [SurfaceStyle.solid, .glass, .blurred, .glass, .clearGlass, .solid, .clearGlass, .blurred, .solid, .glass] {
+        for style in [SurfaceStyle.solid, .glass, .blurred, .glass, .clearGlass, .solid, .frostedGlass, .clearGlass, .blurred, .frostedGlass, .solid, .glass] {
             view.surface.light.style = style
             view.surface.dark.style = style
             view.layoutSubtreeIfNeeded()

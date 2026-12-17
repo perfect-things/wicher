@@ -10,22 +10,18 @@ final class SurfaceStyleTests: XCTestCase {
     }
 
     func testDefaults() {
-        XCTAssertEqual(SurfaceStyle.allCases, [.glass, .clearGlass, .blurred, .solid], "the picker's order")
-        let gray20 = Tint(color: .gray, opacity: 20), clear = Tint(color: .black, opacity: 0)
-        for layout in [LayoutSurfaces.defaultList, .defaultIcons] {
-            XCTAssertEqual(layout.background.light, Surface(style: .glass, tint: gray20))
-            XCTAssertEqual(layout.background.dark, Surface(style: .glass, tint: clear))
-        }
-        XCTAssertEqual(LayoutSurfaces.defaultList.highlight.light,
-                       Surface(style: .clearGlass, tint: Tint(color: .white, opacity: 20)))
-        XCTAssertEqual(LayoutSurfaces.defaultList.highlight.dark,
-                       Surface(style: .clearGlass, tint: Tint(color: .white, opacity: 0)))
-        XCTAssertEqual(LayoutSurfaces.defaultIcons.highlight.light,
-                       Surface(style: .glass, tint: Tint(color: .darkGray, opacity: 100)))
-        XCTAssertEqual(LayoutSurfaces.defaultIcons.highlight.dark,
-                       Surface(style: .clearGlass, tint: Tint(color: .white, opacity: 20)))
+        XCTAssertEqual(SurfaceStyle.allCases, [.glass, .clearGlass, .frostedGlass, .blurred, .solid], "the picker's order")
+        let glass = Surface(style: .glass, tint: Tint(color: .white, opacity: 0))
+        let list = LayoutSurfaces.defaultList, icons = LayoutSurfaces.defaultIcons
+        XCTAssertEqual([list.background.light, list.background.dark, list.highlight.light, list.highlight.dark],
+                       [glass, glass, glass, glass])
+        XCTAssertEqual(icons.background.light, Surface(style: .frostedGlass, tint: Tint(color: .paleBlueGray, opacity: 46)))
+        XCTAssertEqual(icons.background.dark.style, .frostedGlass)
+        XCTAssertEqual(icons.background.dark.tint.opacity, 0)
+        XCTAssertEqual(icons.highlight.light, Surface(style: .blurred, tint: Tint(color: .darkGray, opacity: 68)))
+        XCTAssertEqual(icons.highlight.dark, Surface(style: .blurred, tint: Tint(color: .lightGray, opacity: 50)))
         XCTAssertEqual(RGBColor.gray.red * 255, 0x88, accuracy: 0.001)
-        XCTAssertEqual(RGBColor.darkGray.red * 255, 0x55, accuracy: 0.001)
+        XCTAssertEqual(RGBColor.paleBlueGray.blue * 255, 0xF1, accuracy: 0.001)
         XCTAssertEqual(LayoutSurfaces.default(for: .icons), .defaultIcons)
     }
 

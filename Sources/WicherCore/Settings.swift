@@ -54,7 +54,7 @@ final class Settings {
         static let showAppNames = true
         static let showsBadges = true
         static let showDelayMs = 200
-        static let gridIconSize = 100
+        static let gridIconSize = 128
         static let gridTextSize = 14
         static let gridIconSpacing = 10
         static let gridIconPadding = 8

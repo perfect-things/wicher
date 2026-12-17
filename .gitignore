@@ -11,3 +11,6 @@ Wicher.app/
 
 # Test snapshots (just snapshot)
 snapshots/
+
+# GlassLab prototype build (prototypes/GlassLab/build.sh)
+prototypes/GlassLab/GlassLab.app/

@@ -9,6 +9,9 @@ enum SurfaceStyle: Int, Codable, CaseIterable, Sendable {
     /// Liquid Glass, clear: far more see-through, like the system ⌘Tab
     /// switcher's.
     case clearGlass = 3
+    /// Clear glass over a light blur (`BackdropBlur`): close to the system
+    /// ⌘Tab panel, between Glass and Clear glass.
+    case frostedGlass = 4
     /// The pre-Liquid Glass blur (`NSVisualEffectView`).
     case blurred = 1
     /// A flat fill in the tint color.
@@ -18,12 +21,13 @@ enum SurfaceStyle: Int, Codable, CaseIterable, Sendable {
         switch self {
         case .glass: return "Glass"
         case .clearGlass: return "Clear glass"
+        case .frostedGlass: return "Frosted glass"
         case .blurred: return "Blurred"
         case .solid: return "Solid"
         }
     }
 
-    var isGlass: Bool { self == .glass || self == .clearGlass }
+    var isGlass: Bool { self == .glass || self == .clearGlass || self == .frostedGlass }
 }
 
 /// An sRGB color without alpha (opacity is a `Tint`'s own field), in a form
@@ -37,8 +41,12 @@ struct RGBColor: Codable, Equatable, Sendable {
     static let white = RGBColor(red: 1, green: 1, blue: 1)
     /// #888888
     static let gray = RGBColor(red: 136.0 / 255, green: 136.0 / 255, blue: 136.0 / 255)
-    /// #555555
-    static let darkGray = RGBColor(red: 85.0 / 255, green: 85.0 / 255, blue: 85.0 / 255)
+    /// #666868
+    static let darkGray = RGBColor(red: 0x66 / 255.0, green: 0x68 / 255.0, blue: 0x68 / 255.0)
+    /// #A4A6A6
+    static let lightGray = RGBColor(red: 0xA4 / 255.0, green: 0xA6 / 255.0, blue: 0xA6 / 255.0)
+    /// #EAECF1
+    static let paleBlueGray = RGBColor(red: 0xEA / 255.0, green: 0xEC / 255.0, blue: 0xF1 / 255.0)
 
     init(red: Double, green: Double, blue: Double) {
         self.red = red
@@ -118,20 +126,24 @@ struct SurfaceAppearance: Codable, Equatable, Sendable {
         set { if isDark { dark = newValue } else { light = newValue } }
     }
 
-    /// The default panel: glass, gray-tinted in Light mode (untinted glass
-    /// over a white window is nearly white) and untinted in Dark.
+    /// The List's default panel: untinted glass.
     static let defaultBackground = SurfaceAppearance(
-        light: Surface(style: .glass, tint: Tint(color: .gray, opacity: 20)),
-        dark: Surface(style: .glass, tint: Tint(color: .black, opacity: 0)))
-    /// The List's default highlight: clear glass, faintly white in Light mode.
+        light: Surface(style: .glass, tint: Tint(color: .white, opacity: 0)),
+        dark: Surface(style: .glass, tint: Tint(color: .white, opacity: 0)))
+    /// The List's default highlight: untinted glass.
     static let defaultHighlight = SurfaceAppearance(
-        light: Surface(style: .clearGlass, tint: Tint(color: .white, opacity: 20)),
-        dark: Surface(style: .clearGlass, tint: Tint(color: .white, opacity: 0)))
-    /// The Icons layout's default highlight: a solid dark gray tile behind the
-    /// icon in Light mode, faintly white clear glass in Dark.
+        light: Surface(style: .glass, tint: Tint(color: .white, opacity: 0)),
+        dark: Surface(style: .glass, tint: Tint(color: .white, opacity: 0)))
+    /// The Icons layout's default panel: frosted glass, tinted a pale blue-gray
+    /// in Light mode, untinted in Dark.
+    static let defaultIconsBackground = SurfaceAppearance(
+        light: Surface(style: .frostedGlass, tint: Tint(color: .paleBlueGray, opacity: 46)),
+        dark: Surface(style: .frostedGlass, tint: Tint(color: .black, opacity: 0)))
+    /// The Icons layout's default highlight: a blurred tile, dark gray in
+    /// Light mode and light gray in Dark.
     static let defaultIconsHighlight = SurfaceAppearance(
-        light: Surface(style: .glass, tint: Tint(color: .darkGray, opacity: 100)),
-        dark: Surface(style: .clearGlass, tint: Tint(color: .white, opacity: 20)))
+        light: Surface(style: .blurred, tint: Tint(color: .darkGray, opacity: 68)),
+        dark: Surface(style: .blurred, tint: Tint(color: .lightGray, opacity: 50)))
 }
 
 /// A layout's two surfaces. Each layout (List, Icons) has its own, in
@@ -146,7 +158,7 @@ struct LayoutSurfaces: Codable, Equatable, Sendable {
     }
 
     static let defaultList = LayoutSurfaces(background: .defaultBackground, highlight: .defaultHighlight)
-    static let defaultIcons = LayoutSurfaces(background: .defaultBackground, highlight: .defaultIconsHighlight)
+    static let defaultIcons = LayoutSurfaces(background: .defaultIconsBackground, highlight: .defaultIconsHighlight)
 
     static func `default`(for layout: SwitcherLayout) -> LayoutSurfaces {
         switch layout {

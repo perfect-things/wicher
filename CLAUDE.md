@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - `README.md` — short user-facing overview: install, usage, build. Keep it to the
   essentials; internals belong here, not there.
+- `prototypes/GlassLab/` — a standalone glass/blur playground (its own `build.sh`, not part
+  of the package or the app; see its README). Private-API experiments live there first.
 
 `Wicher.app` (built by `scripts/build.sh` at the root) and `.build/` are gitignored —
 never commit build products.
@@ -205,6 +207,10 @@ arcs, so highlights (no content) draw glass with SwiftUI `glassEffect` in a `.co
 continuous-corner `CALayer`. A Solid panel's shadow fades with its opacity.
 Don't try to add blur under glass with an `NSVisualEffectView`: tried, it didn't blur
 and bled past the corners. The glass's frost comes from its style: Glass (`.regular`) vs Clear glass (`.clear`).
+A lighter blur under glass is Frosted glass: Clear glass over a private `CABackdropLayer` with
+`CAFilter` blur/saturation/brightness (`BackdropBlur`, values tuned against ⌘Tab in
+`prototypes/GlassLab`), in a sibling view under the glass clipped to the same continuous corners;
+without the classes it is plain Clear glass. The previews scale its radius (`SurfaceView.blurScale`).
 
 Swift 6 language mode. The UI types, `Settings`, `HotKeyCenter` and
 `SystemHotKeyOverride` are `@MainActor`. Callbacks the compiler can't see are on the main
@@ -218,7 +224,7 @@ The deployment target is macOS 26, so Liquid Glass is always available — no fa
 The panel background and the selection highlight are each a **`SurfaceView`**, drawn
 from a `SurfaceAppearance`: a `Surface` (style + tint) for Light and one for Dark mode.
 Styles: Glass (`NSGlassEffectView` `.regular`: frosted), Clear glass (`.clear`:
-see-through), Blurred (`NSVisualEffectView`, `state = .active` — wicher is never the
+see-through), Frosted glass (Clear glass over a light blur, like ⌘Tab's), Blurred (`NSVisualEffectView`, `state = .active` — wicher is never the
 active app) or Solid (fills with the tint); a tint is a color + opacity. Each layout has
 its own pair, `LayoutSurfaces` (`Settings.listSurfaces` / `iconsSurfaces`,
 `surfaces(for:)`), so there are eight surfaces in all; a layout's section reset resets its
@@ -227,10 +233,10 @@ tint per mode: `LegacySurfaceAppearance`) are migrated once into both layouts an
 modes, then removed. `SurfaceView` rebuilds its effect view when the current mode's style
 differs from the one it built; the switcher calls `refresh()` on its backdrop and
 highlights as they're shown, since a hidden panel isn't guaranteed an appearance
-callback across a Light/Dark switch. The defaults (`LayoutSurfaces.defaultList` / `.defaultIcons`): a Glass panel,
-tinted #888888 at 20% in Light and untinted in Dark; the List's highlight is Clear glass,
-white at 20% in Light and untinted in Dark; the Icons' highlight is Glass, #555555 at 100%
-in Light, and Clear glass, white at 20%, in Dark. The panel's content must be the glass's `contentView`, so a
+callback across a Light/Dark switch. The defaults (`LayoutSurfaces.defaultList` / `.defaultIcons`): the List's panel and
+highlight are untinted Glass in both modes; the Icons' panel is Frosted glass, #EAECF1 at 46%
+in Light and untinted in Dark, and its highlight is Blurred, #666868 at 68% in Light and
+#A4A6A6 at 50% in Dark. The panel's content must be the glass's `contentView`, so a
 style change re-parents `SurfaceView.content` into a new effect view. Glass doesn't
 render in an offscreen snapshot. Text stays readable via `TextContrast`: labels get
 an `appearance` override (aqua/darkAqua) when the tints they sit on come out the

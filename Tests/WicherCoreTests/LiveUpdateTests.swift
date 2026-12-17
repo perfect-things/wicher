@@ -229,7 +229,7 @@ final class SettingsTests: XCTestCase {
                        [44, 5, 40, 16])
         XCTAssertTrue(settings.showAppNames)
         XCTAssertEqual([settings.gridIconSize, settings.gridIconPadding, settings.gridIconSpacing, settings.gridTextSize],
-                       [100, 8, 10, 14])
+                       [128, 8, 10, 14])
         XCTAssertEqual(settings.showDelayMs, 200)
     }
 
@@ -252,7 +252,7 @@ final class SettingsTests: XCTestCase {
     func testLayoutResetIncludesSurfaces() {
         let settings = Settings(defaults: defaults)
         settings.listSurfaces.background.light.style = .solid
-        settings.iconsSurfaces.highlight.dark.tint.opacity = 50
+        settings.iconsSurfaces.highlight.dark.tint.opacity = 20
         XCTAssertFalse(settings.isListLayoutDefault)
         XCTAssertFalse(settings.isIconsLayoutDefault)
         settings.resetListLayout()

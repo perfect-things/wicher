@@ -33,6 +33,16 @@ final class SurfaceView: NSView {
         didSet { if cornerRadius != oldValue { apply() } }
     }
 
+    /// Frosted glass's blur radius relative to a full-size surface: the
+    /// Appearance previews draw the panel scaled down.
+    var blurScale: CGFloat = 1 {
+        didSet {
+            if blurScale != oldValue, let layer = frost?.layer?.sublayers?.first {
+                BackdropBlur.setScale(blurScale, of: layer)
+            }
+        }
+    }
+
     private let blending: NSVisualEffectView.BlendingMode
     /// Highlights: glass from SwiftUI, for continuous corners (see above).
     private let shapedGlass: Bool
@@ -41,6 +51,8 @@ final class SurfaceView: NSView {
     private var effect: NSView?
     /// Blurred only: the tint, over the blur and under `content`.
     private var tintLayerView: NSView?
+    /// Frosted glass only: the blur, under the glass (`effect`).
+    private var frost: NSView?
     /// The style `effect` was built for.
     private var builtStyle: SurfaceStyle?
 
@@ -87,13 +99,14 @@ final class SurfaceView: NSView {
         let tint = current.tint
         // Colors are resolved to CGColors here, hence the re-apply on an
         // appearance change.
+        frost?.layer?.cornerRadius = cornerRadius
         switch effect {
         case let glass as NSGlassEffectView:
             glass.cornerRadius = cornerRadius
             glass.tintColor = tint.nsColor
         case let glass as NSHostingView<ShapedGlass>:
             glass.rootView = ShapedGlass(cornerRadius: cornerRadius, tint: tint.nsColor,
-                                         clear: current.style == .clearGlass)
+                                         clear: current.style != .glass)
         case let blur as NSVisualEffectView:
             blur.maskImage = Self.roundedMask(radius: cornerRadius)
             // The mask clips the material only, not subviews like the tint.
@@ -108,7 +121,7 @@ final class SurfaceView: NSView {
         // A see-through Solid fill would show the shadow through itself as
         // a dark smudge, so the shadow fades with the fill.
         let shadow: Float = switch current.style {
-        case .glass, .clearGlass: 0
+        case .glass, .clearGlass, .frostedGlass: 0
         case .blurred: 0.3
         case .solid: 0.3 * Float(tint.alpha)
         }
@@ -123,18 +136,32 @@ final class SurfaceView: NSView {
         (effect as? NSGlassEffectView)?.contentView = nil
         content.removeFromSuperview()
         effect?.removeFromSuperview()
+        frost?.removeFromSuperview()
+        frost = nil
         tintLayerView = nil
+
+        if style == .frostedGlass, let blur = BackdropBlur.makeLayer(scale: blurScale) {
+            let host = NSView()
+            host.wantsLayer = true
+            host.layer?.cornerCurve = .continuous
+            host.layer?.masksToBounds = true
+            blur.frame = host.bounds
+            host.layer?.addSublayer(blur)
+            addSubview(host)
+            fill(self, with: host)
+            frost = host
+        }
 
         let view: NSView
         switch style {
-        case .glass where shapedGlass, .clearGlass where shapedGlass:
+        case .glass where shapedGlass, .clearGlass where shapedGlass, .frostedGlass where shapedGlass:
             let glass = ShapedGlassView(rootView: ShapedGlass(cornerRadius: cornerRadius, tint: nil, clear: false))
             glass.sizingOptions = []
             glass.addSubview(content)
             view = glass
-        case .glass, .clearGlass:
+        case .glass, .clearGlass, .frostedGlass:
             let glass = NSGlassEffectView()
-            glass.style = style == .clearGlass ? .clear : .regular
+            glass.style = style == .glass ? .regular : .clear
             // The glass's holder starts empty and grows with the glass, and
             // `content` autoresizes along with it — from zero, or a content
             // left at its old size ended up twice as big, off the panel.
