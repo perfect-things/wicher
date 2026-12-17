@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// A rounded surface drawn in a `SurfaceAppearance`: Liquid Glass, the older
-/// blur, or a flat fill — tinted for the current Light/Dark mode. The panel's
+/// blur, or a flat fill — in the style and tint of the current Light/Dark
+/// mode (or of `forcedDarkMode`, for the Appearance pane's previews). The panel's
 /// background is one (with `content` holding the search bar and items), and
 /// so is each selection highlight (with `content` left empty).
 ///
@@ -19,11 +20,17 @@ final class SurfaceView: NSView {
     let content = NSView()
 
     var surface: SurfaceAppearance {
-        didSet { if surface != oldValue { apply(rebuild: surface.style != oldValue.style) } }
+        didSet { if surface != oldValue { apply() } }
+    }
+
+    /// Draws one mode regardless of the app's: the Appearance pane shows the
+    /// Light and Dark looks side by side. Nil follows the app.
+    var forcedDarkMode: Bool? {
+        didSet { if forcedDarkMode != oldValue { apply() } }
     }
 
     var cornerRadius: CGFloat {
-        didSet { if cornerRadius != oldValue { apply(rebuild: false) } }
+        didSet { if cornerRadius != oldValue { apply() } }
     }
 
     private let blending: NSVisualEffectView.BlendingMode
@@ -34,6 +41,11 @@ final class SurfaceView: NSView {
     private var effect: NSView?
     /// Blurred only: the tint, over the blur and under `content`.
     private var tintLayerView: NSView?
+    /// The style `effect` was built for.
+    private var builtStyle: SurfaceStyle?
+
+    /// The mode's look being drawn.
+    var current: Surface { surface.surface(dark: forcedDarkMode ?? NSApplication.shared.isDarkMode) }
 
     /// `blending` is for Blurred: `.behindWindow` for the panel itself,
     /// `.withinWindow` for a highlight inside it. A shadowed surface gets a
@@ -48,14 +60,14 @@ final class SurfaceView: NSView {
         self.castsShadow = castsShadow
         super.init(frame: .zero)
         wantsLayer = true
-        apply(rebuild: true)
+        apply()
     }
 
     required init?(coder: NSCoder) { preconditionFailure("not used") }
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        apply(rebuild: false)
+        apply()
     }
 
     override func layout() {
@@ -63,9 +75,10 @@ final class SurfaceView: NSView {
         updateShadowPath()
     }
 
-    private func apply(rebuild: Bool) {
-        if rebuild || effect == nil { buildEffect() }
-        let tint = surface.tint(dark: NSApplication.shared.isDarkMode)
+    private func apply() {
+        let current = current
+        if current.style != builtStyle || effect == nil { buildEffect(current.style) }
+        let tint = current.tint
         // Colors are resolved to CGColors here, hence the re-apply on an
         // appearance change.
         switch effect {
@@ -74,7 +87,7 @@ final class SurfaceView: NSView {
             glass.tintColor = tint.nsColor
         case let glass as NSHostingView<ShapedGlass>:
             glass.rootView = ShapedGlass(cornerRadius: cornerRadius, tint: tint.nsColor,
-                                         clear: surface.style == .clearGlass)
+                                         clear: current.style == .clearGlass)
         case let blur as NSVisualEffectView:
             blur.maskImage = Self.roundedMask(radius: cornerRadius)
             // The mask clips the material only, not subviews like the tint.
@@ -88,7 +101,7 @@ final class SurfaceView: NSView {
         }
         // A see-through Solid fill would show the shadow through itself as
         // a dark smudge, so the shadow fades with the fill.
-        let shadow: Float = switch surface.style {
+        let shadow: Float = switch current.style {
         case .glass, .clearGlass: 0
         case .blurred: 0.3
         case .solid: 0.3 * Float(tint.alpha)
@@ -99,14 +112,15 @@ final class SurfaceView: NSView {
         updateShadowPath()
     }
 
-    private func buildEffect() {
+    private func buildEffect(_ style: SurfaceStyle) {
+        builtStyle = style
         (effect as? NSGlassEffectView)?.contentView = nil
         content.removeFromSuperview()
         effect?.removeFromSuperview()
         tintLayerView = nil
 
         let view: NSView
-        switch surface.style {
+        switch style {
         case .glass where shapedGlass, .clearGlass where shapedGlass:
             let glass = ShapedGlassView(rootView: ShapedGlass(cornerRadius: cornerRadius, tint: nil, clear: false))
             glass.sizingOptions = []
@@ -114,7 +128,7 @@ final class SurfaceView: NSView {
             view = glass
         case .glass, .clearGlass:
             let glass = NSGlassEffectView()
-            glass.style = surface.style == .clearGlass ? .clear : .regular
+            glass.style = style == .clearGlass ? .clear : .regular
             // The glass's holder starts empty and grows with the glass, and
             // `content` autoresizes along with it — from zero, or a content
             // left at its old size ended up twice as big, off the panel.
@@ -195,8 +209,8 @@ extension SurfaceView {
     }
 
     /// A selection highlight filling `view`, behind its other subviews.
-    static func highlight(in view: NSView, cornerRadius: CGFloat) -> SurfaceView {
-        let highlight = SurfaceView(surface: Settings.shared.highlightSurface, cornerRadius: cornerRadius,
+    static func highlight(in view: NSView, surface: SurfaceAppearance, cornerRadius: CGFloat) -> SurfaceView {
+        let highlight = SurfaceView(surface: surface, cornerRadius: cornerRadius,
                                     shapedGlass: true, blending: .withinWindow, castsShadow: false)
         highlight.frame = view.bounds
         highlight.autoresizingMask = [.width, .height]
@@ -204,15 +218,13 @@ extension SurfaceView {
         return highlight
     }
 
-    /// The appearance for text on the panel (`selected`: on the highlight
-    /// too), so a dark tint in Light mode — or a light one in Dark — keeps
-    /// it readable. Nil, the usual case, leaves the mode's own colors.
-    static func textAppearance(selected: Bool) -> NSAppearance? {
-        let settings = Settings.shared
-        let dark = NSApplication.shared.isDarkMode
-        var tints = [settings.backgroundSurface.tint(dark: dark)]
-        if selected { tints.append(settings.highlightSurface.tint(dark: dark)) }
-        return TextContrast.textAppearance(over: tints, darkMode: dark)
+    /// The appearance for text on `layout`'s panel (`selected`: on the
+    /// highlight too), so a dark tint in Light mode — or a light one in
+    /// Dark — keeps it readable. Nil, the usual case, leaves the mode's own
+    /// colors.
+    static func textAppearance(_ layout: SwitcherLayout, selected: Bool) -> NSAppearance? {
+        Settings.shared.surfaces(for: layout)
+            .textAppearance(selected: selected, darkMode: NSApplication.shared.isDarkMode)
     }
 }
 

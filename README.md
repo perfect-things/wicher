@@ -40,8 +40,9 @@ Apple Silicon, macOS 26+. Needs only **Accessibility** access (no Screen Recordi
   including ⌘Tab — it replaces the system shortcut while wicher runs.
 - Each switcher shows a **List** of windows or a row of **Icons**, like ⌘Tab; each
   layout has its own sizes in **Settings → Appearance**.
-- **Appearance**: Glass, Clear glass, Blurred or Solid for the background and the
-  selection highlight, each with its own tint for Light and Dark mode.
+- **Appearance**: each layout has a live, to-scale preview, and its own background and
+  selection highlight for Light and Dark mode — Glass, Clear glass, Blurred or Solid,
+  each with a tint. With the theme on System, both modes are shown side by side.
 
 ## Build
 

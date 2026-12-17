@@ -13,6 +13,14 @@ enum AppearanceMode: Int, CaseIterable {
         case .dark: return "Dark"
         }
     }
+
+    var symbol: String {
+        switch self {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max"
+        case .dark: return "moon"
+        }
+    }
 }
 
 /// Applies the user's Light / Dark / System choice to the whole app.

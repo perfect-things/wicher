@@ -10,8 +10,8 @@ struct GeneralPane: View {
     @State private var collecting = false
 
     var body: some View {
-        Form {
-            Section {
+        SettingsForm {
+            SettingsSection {
                 SettingToggle("Launch at login", hint: model.loginItemHint, isOn: model.launchAtLogin)
                 if model.loginItemNeedsApproval {
                     HStack {
@@ -24,7 +24,7 @@ struct GeneralPane: View {
                               isOn: $settings.showMenuBarIcon)
             }
 
-            Section("Switcher panel") {
+            SettingsSection("Switcher panel") {
                 SettingToggle("Change selection on mouse hover", isOn: $settings.selectOnHover)
                 SettingToggle("Change selection on scroll", isOn: $settings.selectOnScroll)
                 ValueSlider(title: "Show panel after",
@@ -35,7 +35,7 @@ struct GeneralPane: View {
             // Window detection on macOS is mostly undocumented behavior, and
             // the cases that go wrong (hidden apps, full-screen Spaces) only
             // exist on a real desktop — this dump is how to see them.
-            Section("Troubleshooting") {
+            SettingsSection("Troubleshooting") {
                 LabeledContent {
                     Button(copied ? "Copied ✓" : "Copy Diagnostics") { copyDiagnostics() }
                     .disabled(collecting)
@@ -44,7 +44,6 @@ struct GeneralPane: View {
                 }
             }
         }
-        .formStyle(.grouped)
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(1.5))

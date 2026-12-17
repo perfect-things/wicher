@@ -25,10 +25,15 @@ final class Settings {
         static let showDelayMs = "showDelayMs"
         static let profiles = "profiles"
         static let showMenuBarIcon = "showMenuBarIcon"
-        static let backgroundSurface = "backgroundSurface"
-        static let highlightSurface = "highlightSurface"
+        static let listSurfaces = "listSurfaces"
+        static let iconsSurfaces = "iconsSurfaces"
+        /// Before surfaces were per layout and per mode; migrated in `init`.
+        static let legacyBackgroundSurface = "backgroundSurface"
+        static let legacyHighlightSurface = "highlightSurface"
         static let showAppNames = "showAppNames"
-        static let panelWidthScale = "panelWidthScale"
+        static let panelWidthPercent = "panelWidthPercent"
+        /// Before the width was a share of the screen; migrated in `init`.
+        static let legacyPanelWidthScale = "panelWidthScale"
         static let gridIconSize = "gridIconSize"
         static let gridTextSize = "gridTextSize"
         static let gridIconSpacing = "gridIconSpacing"
@@ -43,15 +48,19 @@ final class Settings {
         static let iconSize = 44
         static let textSize = 16
         static let rowPadding = 5
-        static let panelWidthScale = 85
+        static let panelWidthPercent = HUDMetrics.defaultWidthPercent
         static let showAppNames = true
-        static let gridIconSize = 128
+        static let showDelayMs = 200
+        static let gridIconSize = 100
         static let gridTextSize = 14
-        static let gridIconSpacing = 15
-        static let gridIconPadding = 10
+        static let gridIconSpacing = 10
+        static let gridIconPadding = 8
     }
 
-    init(defaults: UserDefaults = .standard) {
+    /// `screenWidth`: the main screen's, by default; it turns a stored old
+    /// panel width (a share of the icon-derived width) into a share of the
+    /// screen.
+    init(defaults: UserDefaults = .standard, screenWidth: CGFloat? = nil) {
         self.defaults = defaults
         defaults.register(defaults: [
             Key.appearance: AppearanceMode.system.rawValue,
@@ -60,21 +69,36 @@ final class Settings {
             Key.rowPadding: Default.rowPadding,
             Key.hoverSelects: true,
             Key.scrollSelects: true,
-            Key.showDelayMs: 180,
+            Key.showDelayMs: Default.showDelayMs,
             Key.showMenuBarIcon: true,
             Key.showAppNames: Default.showAppNames,
-            Key.panelWidthScale: Default.panelWidthScale,
             Key.gridIconSize: Default.gridIconSize,
             Key.gridTextSize: Default.gridTextSize,
             Key.gridIconSpacing: Default.gridIconSpacing,
             Key.gridIconPadding: Default.gridIconPadding,
         ])
         appearanceMode = AppearanceMode(rawValue: defaults.integer(forKey: Key.appearance)) ?? .system
-        backgroundSurface = Self.decode(defaults.data(forKey: Key.backgroundSurface)) ?? .defaultBackground
-        highlightSurface = Self.decode(defaults.data(forKey: Key.highlightSurface)) ?? .defaultHighlight
+        let legacy = Self.migratedLegacySurfaces(defaults)
+        listSurfaces = Self.decode(defaults.data(forKey: Key.listSurfaces))
+            ?? legacy?.surfaces(defaults: .defaultList) ?? .defaultList
+        iconsSurfaces = Self.decode(defaults.data(forKey: Key.iconsSurfaces))
+            ?? legacy?.surfaces(defaults: .defaultIcons) ?? .defaultIcons
         iconSize = defaults.integer(forKey: Key.iconSize).clamped(to: HUDMetrics.iconRange)
         textSize = defaults.integer(forKey: Key.textSize).clamped(to: HUDMetrics.textRange)
-        panelWidthScale = defaults.integer(forKey: Key.panelWidthScale).clamped(to: HUDMetrics.widthScaleRange)
+        // Not registered, so a stored value can be told from none (then an
+        // old-style value is migrated, or the default applies).
+        let legacyWidthScale = defaults.object(forKey: Key.panelWidthPercent) == nil
+            ? defaults.object(forKey: Key.legacyPanelWidthScale) as? Int : nil
+        if let stored = defaults.object(forKey: Key.panelWidthPercent) as? Int {
+            panelWidthPercent = stored.clamped(to: HUDMetrics.widthPercentRange)
+        } else if let legacyWidthScale {
+            panelWidthPercent = HUDMetrics.widthPercent(
+                fromLegacyScale: legacyWidthScale,
+                iconSize: defaults.integer(forKey: Key.iconSize),
+                screenWidth: screenWidth ?? NSScreen.main?.frame.width ?? 1440)
+        } else {
+            panelWidthPercent = Default.panelWidthPercent
+        }
         showAppNames = defaults.bool(forKey: Key.showAppNames)
         rowPadding = defaults.integer(forKey: Key.rowPadding).clamped(to: HUDMetrics.paddingRange)
         gridIconSize = defaults.integer(forKey: Key.gridIconSize).clamped(to: IconGridLayout.iconRange)
@@ -100,21 +124,62 @@ final class Settings {
             profiles = SwitcherProfile.defaults()
             persist(profiles, Key.profiles)
         }
+
+        if legacyWidthScale != nil {
+            defaults.set(panelWidthPercent, forKey: Key.panelWidthPercent)
+            forget(Key.legacyPanelWidthScale)
+        }
+        if legacy != nil {
+            // Persisted (`didSet` doesn't run in `init`) before the old keys go.
+            persist(listSurfaces, Key.listSurfaces)
+            persist(iconsSurfaces, Key.iconsSurfaces)
+            forget(Key.legacyBackgroundSurface, Key.legacyHighlightSurface)
+        }
     }
 
     var appearanceMode: AppearanceMode {
         didSet { store(appearanceMode.rawValue, oldValue.rawValue, Key.appearance) }
     }
 
-    /// The switcher panel's background. Applied when a session begins.
-    var backgroundSurface: SurfaceAppearance {
-        didSet { if backgroundSurface != oldValue { persist(backgroundSurface, Key.backgroundSurface) } }
+    /// The List layout's panel background and selection highlight, per mode.
+    /// The background is applied when a session begins; the highlight is read
+    /// by each row when its selection changes.
+    var listSurfaces: LayoutSurfaces {
+        didSet { if listSurfaces != oldValue { persist(listSurfaces, Key.listSurfaces) } }
     }
 
-    /// How the switcher draws the selected item. Read by each item when its
-    /// selection changes, so a change shows the next time the panel opens.
-    var highlightSurface: SurfaceAppearance {
-        didSet { if highlightSurface != oldValue { persist(highlightSurface, Key.highlightSurface) } }
+    /// The Icons layout's surfaces; see `listSurfaces`.
+    var iconsSurfaces: LayoutSurfaces {
+        didSet { if iconsSurfaces != oldValue { persist(iconsSurfaces, Key.iconsSurfaces) } }
+    }
+
+    func surfaces(for layout: SwitcherLayout) -> LayoutSurfaces {
+        switch layout {
+        case .list: listSurfaces
+        case .icons: iconsSurfaces
+        }
+    }
+
+    /// The old global surfaces (one style, a tint per mode), which both
+    /// layouts start from; a missing one falls back to the layout's default.
+    private struct LegacySurfaces {
+        var background: SurfaceAppearance?
+        var highlight: SurfaceAppearance?
+
+        func surfaces(defaults: LayoutSurfaces) -> LayoutSurfaces {
+            LayoutSurfaces(background: background ?? defaults.background, highlight: highlight ?? defaults.highlight)
+        }
+    }
+
+    /// Nil when there are no old surfaces, or when the new keys are already there.
+    private static func migratedLegacySurfaces(_ defaults: UserDefaults) -> LegacySurfaces? {
+        guard defaults.data(forKey: Key.listSurfaces) == nil, defaults.data(forKey: Key.iconsSurfaces) == nil else {
+            return nil
+        }
+        let background: LegacySurfaceAppearance? = decode(defaults.data(forKey: Key.legacyBackgroundSurface))
+        let highlight: LegacySurfaceAppearance? = decode(defaults.data(forKey: Key.legacyHighlightSurface))
+        guard background != nil || highlight != nil else { return nil }
+        return LegacySurfaces(background: background?.migrated, highlight: highlight?.migrated)
     }
 
     /// List layout: icon size in points; panel width scales from it.
@@ -135,12 +200,12 @@ final class Settings {
         }
     }
 
-    /// Percent of the icon-derived panel width (see `HUDMetrics.make`).
-    var panelWidthScale: Int {
+    /// List layout: the panel's width, as a percentage of the screen's.
+    var panelWidthPercent: Int {
         didSet {
-            let clamped = panelWidthScale.clamped(to: HUDMetrics.widthScaleRange)
-            if clamped != panelWidthScale { panelWidthScale = clamped; return }
-            store(panelWidthScale, oldValue, Key.panelWidthScale)
+            let clamped = panelWidthPercent.clamped(to: HUDMetrics.widthPercentRange)
+            if clamped != panelWidthPercent { panelWidthPercent = clamped; return }
+            store(panelWidthPercent, oldValue, Key.panelWidthPercent)
         }
     }
 
@@ -285,12 +350,14 @@ final class Settings {
 
     var isListLayoutDefault: Bool {
         iconSize == Default.iconSize && textSize == Default.textSize && rowPadding == Default.rowPadding
-            && panelWidthScale == Default.panelWidthScale && showAppNames == Default.showAppNames
+            && panelWidthPercent == Default.panelWidthPercent && showAppNames == Default.showAppNames
+            && listSurfaces.looksLike(.defaultList)
     }
 
     var isIconsLayoutDefault: Bool {
         gridIconSize == Default.gridIconSize && gridTextSize == Default.gridTextSize
             && gridIconSpacing == Default.gridIconSpacing && gridIconPadding == Default.gridIconPadding
+            && iconsSurfaces.looksLike(.defaultIcons)
     }
 
     /// Back to `Default`, and the stored values removed, so a later change of
@@ -299,9 +366,10 @@ final class Settings {
         iconSize = Default.iconSize
         textSize = Default.textSize
         rowPadding = Default.rowPadding
-        panelWidthScale = Default.panelWidthScale
+        panelWidthPercent = Default.panelWidthPercent
         showAppNames = Default.showAppNames
-        forget(Key.iconSize, Key.textSize, Key.rowPadding, Key.panelWidthScale, Key.showAppNames)
+        listSurfaces = .defaultList
+        forget(Key.iconSize, Key.textSize, Key.rowPadding, Key.panelWidthPercent, Key.showAppNames, Key.listSurfaces)
     }
 
     func resetIconsLayout() {
@@ -309,7 +377,8 @@ final class Settings {
         gridTextSize = Default.gridTextSize
         gridIconSpacing = Default.gridIconSpacing
         gridIconPadding = Default.gridIconPadding
-        forget(Key.gridIconSize, Key.gridTextSize, Key.gridIconSpacing, Key.gridIconPadding)
+        iconsSurfaces = .defaultIcons
+        forget(Key.gridIconSize, Key.gridTextSize, Key.gridIconSpacing, Key.gridIconPadding, Key.iconsSurfaces)
     }
 
     private func forget(_ keys: String...) {

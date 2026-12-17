@@ -144,26 +144,103 @@ final class SettingsTests: XCTestCase {
 
     func testSurfacesAndGridSizesRoundTrip() {
         let settings = Settings(defaults: defaults)
-        XCTAssertEqual(settings.backgroundSurface, .defaultBackground)
-        XCTAssertEqual(settings.highlightSurface, .defaultHighlight)
+        XCTAssertEqual(settings.listSurfaces, .defaultList)
+        XCTAssertEqual(settings.iconsSurfaces, .defaultIcons)
         XCTAssertEqual(settings.gridIconSize, Settings.Default.gridIconSize)
 
-        let red = SurfaceAppearance(style: .blurred, light: Tint(color: RGBColor(red: 1, green: 0, blue: 0), opacity: 50),
-                                    dark: Tint(color: .white, opacity: 5))
-        XCTAssertTrue(changes(of: { _ = settings.backgroundSurface }) { settings.backgroundSurface = red })
-        settings.highlightSurface.style = .solid
+        let red = Surface(style: .blurred, tint: Tint(color: RGBColor(red: 1, green: 0, blue: 0), opacity: 50))
+        XCTAssertTrue(changes(of: { _ = settings.listSurfaces }) { settings.listSurfaces.background.dark = red })
+        settings.iconsSurfaces.highlight.light.style = .solid
         settings.gridIconSize = 1000
         settings.gridIconSpacing = 3
         settings.gridIconPadding = 20
         XCTAssertEqual(settings.gridIconSize, IconGridLayout.iconRange.upperBound)
 
         let reloaded = Settings(defaults: defaults)
-        XCTAssertEqual(reloaded.backgroundSurface, red)
-        XCTAssertEqual(reloaded.highlightSurface.style, .solid)
+        XCTAssertEqual(reloaded.listSurfaces.background.dark, red)
+        XCTAssertEqual(reloaded.listSurfaces.background.light, SurfaceAppearance.defaultBackground.light,
+                       "each mode is its own")
+        XCTAssertEqual(reloaded.iconsSurfaces.highlight.light.style, .solid)
+        XCTAssertEqual(reloaded.listSurfaces.highlight, .defaultHighlight, "each layout is its own")
+        XCTAssertEqual(reloaded.surfaces(for: .icons), reloaded.iconsSurfaces)
         XCTAssertEqual(reloaded.gridIconSize, IconGridLayout.iconRange.upperBound)
         XCTAssertEqual(reloaded.gridIconSpacing, 3)
         XCTAssertEqual(reloaded.gridIconPadding, 20)
         XCTAssertEqual(reloaded.iconSize, Settings.Default.iconSize, "List sizes are separate")
+    }
+
+    /// The old global surfaces go to both layouts, both modes; the old keys go.
+    func testLegacySurfacesMigrate() throws {
+        let background = LegacySurfaceAppearance(style: .solid, light: Tint(color: .white, opacity: 80),
+                                                 dark: Tint(color: .black, opacity: 70))
+        defaults.set(try JSONEncoder().encode(background), forKey: "backgroundSurface")
+        let settings = Settings(defaults: defaults)
+        for layout in SwitcherLayout.allCases {
+            let surfaces = settings.surfaces(for: layout)
+            XCTAssertEqual(surfaces.background, background.migrated)
+            XCTAssertEqual(surfaces.highlight, LayoutSurfaces.default(for: layout).highlight,
+                           "no stored highlight: the layout's default")
+        }
+        let stored = Set(defaults.persistentDomain(forName: suite)?.keys ?? [:].keys)
+        XCTAssertFalse(stored.contains("backgroundSurface"), "\(stored)")
+        XCTAssertTrue(stored.isSuperset(of: ["listSurfaces", "iconsSurfaces"]), "\(stored)")
+
+        // The next launch reads the new keys.
+        settings.listSurfaces.highlight.dark.style = .blurred
+        XCTAssertEqual(Settings(defaults: defaults).listSurfaces.highlight.dark.style, .blurred)
+        XCTAssertEqual(Settings(defaults: defaults).iconsSurfaces.background, background.migrated)
+    }
+
+    func testLegacyPanelWidthBecomesAShareOfTheScreen() {
+        defaults.set(85, forKey: "panelWidthScale")
+        defaults.set(44, forKey: "iconSize")
+        let settings = Settings(defaults: defaults, screenWidth: 1728)
+        XCTAssertEqual(settings.panelWidthPercent, 35)
+        let stored = Set(defaults.persistentDomain(forName: suite)?.keys ?? [:].keys)
+        XCTAssertFalse(stored.contains("panelWidthScale"), "\(stored)")
+        XCTAssertEqual(Settings(defaults: defaults, screenWidth: 800).panelWidthPercent, 35,
+                       "converted once, not again on another screen")
+    }
+
+    func testDefaultSizes() {
+        let settings = Settings(defaults: defaults)
+        XCTAssertEqual([settings.iconSize, settings.rowPadding, settings.panelWidthPercent, settings.textSize],
+                       [44, 5, 40, 16])
+        XCTAssertTrue(settings.showAppNames)
+        XCTAssertEqual([settings.gridIconSize, settings.gridIconPadding, settings.gridIconSpacing, settings.gridTextSize],
+                       [100, 8, 10, 14])
+        XCTAssertEqual(settings.showDelayMs, 200)
+    }
+
+    func testPanelWidthDefaultsWithoutAStoredValue() {
+        XCTAssertEqual(Settings(defaults: defaults).panelWidthPercent, HUDMetrics.defaultWidthPercent)
+        let settings = Settings(defaults: defaults)
+        settings.panelWidthPercent = 60
+        XCTAssertEqual(Settings(defaults: defaults).panelWidthPercent, 60)
+        settings.panelWidthPercent = 5
+        XCTAssertEqual(settings.panelWidthPercent, HUDMetrics.widthPercentRange.lowerBound)
+    }
+
+    func testNoLegacySurfacesMeansDefaultsAndNothingStored() {
+        let settings = Settings(defaults: defaults)
+        XCTAssertEqual(settings.listSurfaces, .defaultList)
+        let stored = Set(defaults.persistentDomain(forName: suite)?.keys ?? [:].keys)
+        XCTAssertFalse(stored.contains("listSurfaces"), "defaults aren't written: \(stored)")
+    }
+
+    func testLayoutResetIncludesSurfaces() {
+        let settings = Settings(defaults: defaults)
+        settings.listSurfaces.background.light.style = .solid
+        settings.iconsSurfaces.highlight.dark.tint.opacity = 50
+        XCTAssertFalse(settings.isListLayoutDefault)
+        XCTAssertFalse(settings.isIconsLayoutDefault)
+        settings.resetListLayout()
+        XCTAssertEqual(settings.listSurfaces, .defaultList)
+        XCTAssertFalse(settings.isIconsLayoutDefault)
+        settings.resetIconsLayout()
+        XCTAssertEqual(settings.iconsSurfaces, .defaultIcons)
+        let stored = Set(defaults.persistentDomain(forName: suite)?.keys ?? [:].keys)
+        XCTAssertTrue(stored.isDisjoint(with: ["listSurfaces", "iconsSurfaces"]), "\(stored)")
     }
 
     func testProfileLayoutRoundTrips() {

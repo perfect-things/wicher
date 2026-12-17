@@ -3,60 +3,19 @@ import SwiftUI
 
 // Rows shared by the Settings panes.
 
-/// A surface on one row: its style, then its tint for Light and for Dark
-/// mode, in columns that `ColumnCaptions` (the section header) names.
-struct SurfaceRow: View {
-    let title: String
-    @Binding var surface: SurfaceAppearance
-
-    static let styleWidth: CGFloat = 130
-    static let tintWidth: CGFloat = 66
-    static let spacing: CGFloat = 10
-
-    var body: some View {
-        LabeledContent {
-            HStack(spacing: Self.spacing) {
-                Picker("\(title) style", selection: $surface.style) {
-                    ForEach(SurfaceStyle.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .labelsHidden()
-                .fixedSize()
-                .frame(width: Self.styleWidth, alignment: .trailing)
-                TintWell(title: "\(title) Light mode tint", tint: $surface.light)
-                    .frame(width: Self.tintWidth, alignment: .leading)
-                TintWell(title: "\(title) Dark mode tint", tint: $surface.dark)
-                    .frame(width: Self.tintWidth, alignment: .leading)
-            }
-        } label: {
-            SettingLabel(title)
-        }
-    }
-
-    struct ColumnCaptions: View {
-        var body: some View {
-            HStack(spacing: SurfaceRow.spacing) {
-                Spacer()
-                Text("Style").frame(width: SurfaceRow.styleWidth, alignment: .trailing)
-                Text("Light tint").frame(width: SurfaceRow.tintWidth, alignment: .leading)
-                Text("Dark tint").frame(width: SurfaceRow.tintWidth, alignment: .leading)
-            }
-            .font(.caption)
-            .fontWeight(.regular)
-            .foregroundStyle(.secondary)
-            .accessibilityHidden(true)
-        }
-    }
-}
-
 /// A color well whose color panel sets the opacity too, and a clear button
 /// that takes the tint to 0% — no tint at all.
-private struct TintWell: View {
+struct TintWell: View {
     let title: String
     @Binding var tint: Tint
+
+    /// A small control's well: the representable would take all it's offered.
+    static let wellSize = CGSize(width: 34, height: 18)
 
     var body: some View {
         HStack(spacing: 4) {
             CheckerColorWell.Representable(title: title, color: color)
+                .frame(width: Self.wellSize.width, height: Self.wellSize.height)
                 .help("\(tint.opacity) %")
             // Hidden, not removed, when there's nothing to clear, so the
             // columns don't shift.
@@ -244,7 +203,7 @@ struct SettingLabel: View {
 /// An ⓘ that shows `text` as a tooltip on hover, and in a popover when
 /// clicked or pressed with Space (a tooltip can't be opened from the
 /// keyboard). VoiceOver reads the text as the button's help.
-private struct InfoButton: View {
+struct InfoButton: View {
     let text: String
     @State private var isShown = false
 
@@ -280,7 +239,127 @@ struct SettingToggle: View {
 
     var body: some View {
         Toggle(isOn: $isOn) { SettingLabel(title, hint: hint) }
-            .toggleStyle(.switch)
-            .controlSize(.small)
+            .toggleStyle(SettingsToggleStyle())
+    }
+}
+
+// MARK: - Grouped layout
+
+/// The panes' scrolling column of boxes. It stands in for
+/// `Form { … }.formStyle(.grouped)`, which looks the same but caps its column's
+/// width: in a wide window its boxes sat in the middle with wide margins, and
+/// widening one row (which a Form allows) left its separators behind.
+/// This spans the whole pane, at any width.
+struct SettingsForm<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    /// Around the column, and between a box's edge and its rows.
+    static var margin: CGFloat { 20 }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) { content }
+                .padding(.horizontal, Self.margin)
+                .padding(.top, 12)
+                .padding(.bottom, Self.margin)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .labeledContentStyle(SettingsRowStyle())
+    }
+}
+
+/// A titled box of rows with a separator between rows, like a grouped Form's
+/// Section. Header and footer sit outside the box, aligned with its rows.
+struct SettingsSection<Content: View, Header: View, Footer: View>: View {
+    @ViewBuilder var content: Content
+    @ViewBuilder var header: Header
+    @ViewBuilder var footer: Footer
+
+    /// Between a box's edge and its rows' content.
+    static var inset: CGFloat { 10 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
+                .font(.headline)
+                .padding(.horizontal, Self.inset)
+            VStack(spacing: 0) {
+                Group(subviews: content) { rows in
+                    ForEach(rows) { row in
+                        if row.id != rows.first?.id {
+                            Divider().padding(.horizontal, Self.inset)
+                        }
+                        row
+                            .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+                            .padding(.horizontal, Self.inset)
+                            .padding(.vertical, 8)
+                    }
+                }
+            }
+            .padding(.vertical, 2)
+            .background(.quinary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(.separator.opacity(0.5), lineWidth: 0.5)
+            }
+            footer
+        }
+    }
+}
+
+extension SettingsSection where Header == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { EmptyView() }, footer: { EmptyView() })
+    }
+}
+
+extension SettingsSection where Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.init(content: content, header: header, footer: { EmptyView() })
+    }
+}
+
+extension SettingsSection where Header == Text, Footer == EmptyView {
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
+    }
+}
+
+/// A row's two sides, label and control, centered on the label's first line
+/// (so a hint under the label doesn't push the control down).
+extension VerticalAlignment {
+    private enum SettingsRowAlignment: AlignmentID {
+        /// The middle of a 13 pt line's height, for a label.
+        static func defaultValue(in d: ViewDimensions) -> CGFloat { d[.top] + 8 }
+    }
+
+    static let settingsRow = VerticalAlignment(SettingsRowAlignment.self)
+}
+
+/// Label at the leading edge, control at the trailing edge, as in a grouped
+/// Form.
+struct SettingsRowStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .settingsRow, spacing: 16) {
+            configuration.label
+                .frame(maxWidth: .infinity, alignment: .leading)
+            configuration.content
+                .alignmentGuide(.settingsRow) { $0[VerticalAlignment.center] }
+        }
+    }
+}
+
+/// A switch at the trailing edge of its row, its label at the leading one.
+struct SettingsToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        LabeledContent {
+            // Small: regular is too big beside the sliders and pop-ups.
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        } label: {
+            configuration.label
+        }
     }
 }

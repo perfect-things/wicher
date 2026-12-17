@@ -8,12 +8,12 @@ struct SwitchersPane: View {
     @Bindable private var settings = Settings.shared
 
     var body: some View {
-        Form {
+        SettingsForm {
             ForEach(settings.profiles.enumerated(), id: \.element.id) { index, profile in
                 // By id, not by index: the binding must survive Remove Switcher.
                 let binding = $settings[profileID: profile.id]
                 // One box per switcher, so its rows read as belonging together.
-                Section {
+                SettingsSection {
                     ProfileRows(model: model, profile: binding, isRemovable: index > 0)
                     PlacementRows(model: model, profile: binding)
                 } header: {
@@ -23,9 +23,6 @@ struct SwitchersPane: View {
                 }
             }
         }
-        .formStyle(.grouped)
-        // With no header above it, the first box starts level with the sidebar's first row.
-        .contentMargins(.top, -5, for: .scrollContent)
     }
 
     /// Once for all switchers, rather than beside every shortcut.

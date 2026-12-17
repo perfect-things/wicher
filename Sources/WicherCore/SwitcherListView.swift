@@ -106,10 +106,11 @@ final class SwitcherListView: NSView, SwitcherContentView {
         sessionMetrics = HUDMetrics.make(iconSize: settings.iconSize,
                                          textSize: settings.textSize,
                                          rowPadding: settings.rowPadding,
-                                         widthScale: settings.panelWidthScale,
+                                         widthPercent: settings.panelWidthPercent,
+                                         screenWidth: screenSize.width,
                                          showAppNames: settings.showAppNames)
         screenHeight = screenSize.height
-        backdrop.surface = settings.backgroundSurface
+        backdrop.surface = settings.listSurfaces.background
         applyTextAppearance()
     }
 
@@ -120,7 +121,7 @@ final class SwitcherListView: NSView, SwitcherContentView {
 
     /// Rows do their own (see `SwitcherRowView`).
     private func applyTextAppearance() {
-        let text = SurfaceView.textAppearance(selected: false)
+        let text = SurfaceView.textAppearance(.list, selected: false)
         searchBar.setTextAppearance(text)
         emptyLabel.appearance = text
         separator.appearance = text

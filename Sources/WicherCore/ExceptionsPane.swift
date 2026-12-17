@@ -15,8 +15,8 @@ struct ExceptionsPane: View {
     private var titleRules: [ExceptionRule] { settings.exceptionRules.filter { !$0.target.isApp } }
 
     var body: some View {
-        Form {
-            Section {
+        SettingsForm {
+            SettingsSection {
                 ForEach(appRules) { ExceptionRow(rule: $settings[exceptionID: $0.id]) }
                 if appRules.isEmpty { placeholder("No app exceptions") }
             } header: {
@@ -26,7 +26,7 @@ struct ExceptionsPane: View {
                     .padding(.top, 8)
             }
 
-            Section {
+            SettingsSection {
                 ForEach(titleRules) { ExceptionRow(rule: $settings[exceptionID: $0.id]) }
                 if titleRules.isEmpty && !addingTitle { placeholder("No window title exceptions") }
                 if addingTitle { TitleRuleForm(isPresented: $addingTitle) }
@@ -39,8 +39,6 @@ struct ExceptionsPane: View {
                 }
             }
         }
-        .formStyle(.grouped)
-        .contentMargins(.top, -5, for: .scrollContent)
         .sheet(isPresented: $pickingApp) {
             AppPickerSheet(existing: Set(appRules.compactMap { rule in
                 if case .app(let app) = rule.target { return app.key }

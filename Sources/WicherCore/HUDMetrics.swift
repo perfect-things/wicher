@@ -1,8 +1,8 @@
 import AppKit
 
 /// Resolved pixel metrics for the switcher, derived from the user's sliders:
-/// icon size, text size, row padding, and a width scale on top of the
-/// icon-derived panel width. Row padding is the vertical space above/below
+/// icon size, text size, row padding, and the panel's width as a share of
+/// the screen's. Row padding is the vertical space above/below
 /// the row content. Rows are packed with zero inter-row spacing; density is
 /// controlled entirely by padding.
 ///
@@ -41,8 +41,23 @@ struct HUDMetrics: Equatable {
     static let iconRange: ClosedRange<Int> = 16...56
     static let textRange: ClosedRange<Int> = 10...32
     static let paddingRange: ClosedRange<Int> = 0...40
-    /// Percent applied to the icon-derived panel width.
-    static let widthScaleRange: ClosedRange<Int> = 30...150
+    /// The panel's width, as a percentage of the screen's.
+    static let widthPercentRange: ClosedRange<Int> = 20...95
+    static let defaultWidthPercent = 40
+    /// Before the width followed the screen, it followed the icon size:
+    /// this many points, times a percentage (see `widthPercent(fromLegacyScale:)`).
+    static func legacyBaseWidth(iconSize: Int) -> CGFloat {
+        max(520, 440 + CGFloat(iconSize.clamped(to: iconRange)) * 6)
+    }
+
+    /// The share of a `screenWidth`-point screen that the old icon-derived
+    /// width, scaled by `scale` percent, took up — what a stored old value
+    /// becomes.
+    static func widthPercent(fromLegacyScale scale: Int, iconSize: Int, screenWidth: CGFloat) -> Int {
+        guard screenWidth > 0 else { return defaultWidthPercent }
+        let width = legacyBaseWidth(iconSize: iconSize) * CGFloat(scale) / 100
+        return Int((width / screenWidth * 100).rounded()).clamped(to: widthPercentRange)
+    }
 
     /// Horizontal layout of a row (see `SwitcherRowView`).
     static let rowLeadingInset: CGFloat = 14
@@ -59,12 +74,14 @@ struct HUDMetrics: Equatable {
     /// However narrow the width scale, a title keeps at least this much room.
     static let minTitleWidth: CGFloat = 120
 
-    static func make(iconSize: Int, textSize: Int, rowPadding: Int, widthScale: Int = 100,
-                     showAppNames: Bool = true) -> HUDMetrics {
+    /// `widthPercent` of `screenWidth` (points) is the panel's width; never
+    /// so narrow that a title has less than `minTitleWidth`.
+    static func make(iconSize: Int, textSize: Int, rowPadding: Int, widthPercent: Int = defaultWidthPercent,
+                     screenWidth: CGFloat = 1440, showAppNames: Bool = true) -> HUDMetrics {
         let i = CGFloat(iconSize.clamped(to: iconRange))
         let t = CGFloat(textSize.clamped(to: textRange))
         let pad = CGFloat(rowPadding.clamped(to: paddingRange))
-        let scale = CGFloat(widthScale.clamped(to: widthScaleRange)) / 100
+        let share = CGFloat(widthPercent.clamped(to: widthPercentRange)) / 100
         // Everything in a row but the app column and the title, plus the list
         // inset either side; the narrowest panel still fits a minimum title.
         let fixed = 2 * defaultListInset + rowLeadingInset + (showAppNames ? appToIcon : 0)
@@ -72,7 +89,7 @@ struct HUDMetrics: Equatable {
         let minWidth = showAppNames
             ? ((fixed + minTitleWidth) / (1 - appColumnFraction)).rounded(.up)
             : fixed + minTitleWidth
-        let panelWidth = max(minWidth, (max(520, 440 + i * 6) * scale).rounded())
+        let panelWidth = max(minWidth, (max(0, screenWidth) * share).rounded())
         let content = max(i, t)
         let rowHeight = content + pad * 2
         return HUDMetrics(

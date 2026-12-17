@@ -132,7 +132,13 @@ database. Flow of one switch:
    timeout). App-only entries get a Dock-click-equivalent reopen.
 
 Settings window: `SettingsWindow` (AppKit window + `NSSplitViewController`, sidebar
-of General / Appearance / Switchers / Exceptions / About) hosting SwiftUI panes (grouped `Form`s: `SettingsViews` has the sidebar and detail, one file per pane, `SettingsRows` the shared rows).
+of General / Appearance / Switchers / Exceptions / About) hosting SwiftUI panes (`SettingsViews` has the sidebar and detail, one file per pane, `SettingsRows` the shared rows).
+Panes are laid out with `SettingsForm` / `SettingsSection` (in `SettingsRows`), not
+`Form { }.formStyle(.grouped)`: they copy its look — headers, rounded boxes, a separator
+between rows, label left and control right (`SettingsRowStyle`, `SettingsToggleStyle`,
+aligned on the label's first line) — but span the whole pane at any window width. A
+grouped Form caps its column's width, and widening its rows to beat that left its
+separators at the capped width.
 `Settings` is `@Observable`: panes bind straight to it (`@Bindable … = Settings.shared`;
 profile rows by id via `settings[profileID:]`, which survives Remove Switcher) — no copies
 to drift. `SettingsModel` (`@Observable`) holds only what isn't a setting: the pane, the
@@ -142,6 +148,23 @@ how loginwindow & co. get in) and a shallow scan of the Applications folders; it
 when the query or sources change (not in `body`), and icons load off the main thread (`AppIcons`,
 placeholder until then — a name-only app's lookup walks every running app). The shortcut button is a SwiftUI `Button`
 over the `ShortcutRecorder` model.
+The Appearance pane's Theme is an AppKit `NSSegmentedControl` (`ThemePicker`: SwiftUI's
+segmented Picker drops images). Each layout section opens with **previews**
+(`AppearancePreview.swift`): two side by side (Light, Dark) when the theme is System, else
+one, each a scaled-down slice of the display — scale = preview width ÷ width of the
+screen the Settings window is on — with a fake panel drawn from the real
+`HUDMetrics` / `IconGridLayout` numbers times that scale (`PreviewGeometry`, pure, tested;
+`PreviewSpec` is its inputs but the width). Content is fixed: five system apps' icons
+(`PreviewResources`, which also holds the desktop picture, downscaled off the main thread)
+and grey bars for text, colored by `TextContrast`. The panel and highlight are real
+`SurfaceView`s with `forcedDarkMode`, since glass doesn't render offscreen; each preview's
+bottom-right corner holds that mode's Panel / Highlight material + tint
+(`SurfaceControls`). Height-for-width goes through a `Layout` (`PreviewStrip`) and each
+`AppearancePreviewView` computes its geometry from its own bounds in `layout()`, redrawing
+only when its inputs or width change — measuring the width into `@State` and sizing from
+it, or touching views on every `updateNSView`, sent the Form into an endless layout loop.
+`open Wicher.app --args -settingsPane appearance` opens Settings on a pane (argument
+domain; nothing stored) — handy for checking a pane by hand.
 The window sets `autorecalculatesKeyViewLoop`: the sidebar and the pane are separate hosting
 views, and without it AppKit's key-view loop is computed for the first pane only — on the
 others Tab/Shift-Tab skipped controls or never got back to the sidebar.
@@ -156,8 +179,11 @@ the shortcuts change, and applies the appearance and menu-bar icon; `SettingsMod
 refreshes the shortcut notes (and, while the window is open, polls Accessibility trust itself). `HotKeyCombo.reverse` is nil for a combo with
 Shift. In the panel, `SwitcherCommand.from` subtracts the trigger's modifiers, so ⌘-held typing
 searches when the shortcut is ⌘Tab.
-`HUDMetrics.make(iconSize:textSize:rowPadding:)` derives every pixel dimension — don't
-hardcode row heights or panel widths elsewhere. That includes the corners, which are
+`HUDMetrics.make(iconSize:textSize:rowPadding:widthPercent:screenWidth:)` derives every
+pixel dimension — don't hardcode row heights or panel widths elsewhere. The List panel's
+width is `Settings.panelWidthPercent` of the session screen's width (floored so a title
+keeps `minTitleWidth`); the old `panelWidthScale` (a share of an icon-derived width) is
+converted once, on the main screen, by `HUDMetrics.widthPercent(fromLegacyScale:)`. That includes the corners, which are
 concentric: `rowCornerRadius = panelCornerRadius − listInset` (capped at a capsule), with
 `listInset` equal on all four sides. The Icons layout's equivalent is
 `IconGridLayout.make` (own settings: `gridIconSize`/`gridIconPadding`/`gridTextSize`/
@@ -166,7 +192,7 @@ in ⌘Tab), icons/padding/spacing shrunk by one factor to fit `maxScreenFraction
 the screen, and the title clamped inside the panel's edges. The highlight hugs the icon's
 visible shape (824/1024 of the image — app icons carry a transparent margin), so its
 radius = the shape's corner radius + padding, and padding 0 means no highlight; panel
-radius = that + inset. The default panel is Clear glass (like ⌘Tab), the default highlight Glass.
+radius = that + inset. Default surfaces: see `LayoutSurfaces.defaultList` / `.defaultIcons`.
 Corners are continuous (squircle) everywhere: `NSGlassEffectView` only draws circular
 arcs, so highlights (no content) draw glass with SwiftUI `glassEffect` in a `.continuous`
 `RoundedRectangle` (`ShapedGlassView`, hit-testing off); Blurred's mask is rendered by a
@@ -184,11 +210,19 @@ snapshot/caches written from `scanQueue` — see its doc comment before adding s
 
 The deployment target is macOS 26, so Liquid Glass is always available — no fallbacks.
 The panel background and the selection highlight are each a **`SurfaceView`**, drawn
-from a `SurfaceAppearance` (`Settings.backgroundSurface` / `highlightSurface`): Glass
-(`NSGlassEffectView` `.regular`: frosted), Clear glass (`.clear`: see-through), Blurred (`NSVisualEffectView`, `state = .active` — wicher is never
-the active app) or Solid, plus a tint color + opacity for Light and for Dark mode (Solid
-fills with the tint). The defaults are `.defaultBackground` (Clear glass) and
-`.defaultHighlight` (Glass). The panel's content must be the glass's `contentView`, so a
+from a `SurfaceAppearance`: a `Surface` (style + tint) for Light and one for Dark mode.
+Styles: Glass (`NSGlassEffectView` `.regular`: frosted), Clear glass (`.clear`:
+see-through), Blurred (`NSVisualEffectView`, `state = .active` — wicher is never the
+active app) or Solid (fills with the tint); a tint is a color + opacity. Each layout has
+its own pair, `LayoutSurfaces` (`Settings.listSurfaces` / `iconsSurfaces`,
+`surfaces(for:)`), so there are eight surfaces in all; a layout's section reset resets its
+surfaces too. The old global `backgroundSurface` / `highlightSurface` keys (one style, a
+tint per mode: `LegacySurfaceAppearance`) are migrated once into both layouts and both
+modes, then removed. `SurfaceView` rebuilds its effect view when the current mode's style
+differs from the one it built. The defaults (`LayoutSurfaces.defaultList` / `.defaultIcons`): a Glass panel,
+tinted #888888 at 20% in Light and untinted in Dark; the List's highlight is Clear glass,
+white at 20% in Light and untinted in Dark; the Icons' highlight is Glass, #555555 at 100%
+in Light, and Clear glass, white at 20%, in Dark. The panel's content must be the glass's `contentView`, so a
 style change re-parents `SurfaceView.content` into a new effect view. Glass doesn't
 render in an offscreen snapshot. Text stays readable via `TextContrast`: labels get
 an `appearance` override (aqua/darkAqua) when the tints they sit on come out the

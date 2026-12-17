@@ -98,7 +98,7 @@ final class SwitcherIconGridView: NSView, SwitcherContentView {
         textSize = settings.gridTextSize
         spacing = settings.gridIconSpacing
         maxPanelWidth = (screenSize.width * IconGridLayout.maxScreenFraction).rounded(.down)
-        backdrop.surface = settings.backgroundSurface
+        backdrop.surface = settings.iconsSurfaces.background
         applyTextAppearance()
     }
 
@@ -108,7 +108,7 @@ final class SwitcherIconGridView: NSView, SwitcherContentView {
     }
 
     private func applyTextAppearance() {
-        let text = SurfaceView.textAppearance(selected: false)
+        let text = SurfaceView.textAppearance(.icons, selected: false)
         searchBar.setTextAppearance(text)
         titleField.appearance = text
         emptyLabel.appearance = text
@@ -320,9 +320,10 @@ final class SwitcherIconCellView: NSView {
     private func applySelection() {
         let visible = isSelected && showsHighlight
         if visible {
-            highlightView = highlightView ?? SurfaceView.highlight(in: self, cornerRadius: cornerRadius)
+            let surface = Settings.shared.iconsSurfaces.highlight
+            highlightView = highlightView ?? SurfaceView.highlight(in: self, surface: surface, cornerRadius: cornerRadius)
             highlightView?.cornerRadius = cornerRadius
-            highlightView?.surface = Settings.shared.highlightSurface
+            highlightView?.surface = surface
         }
         highlightView?.isHidden = !visible
     }

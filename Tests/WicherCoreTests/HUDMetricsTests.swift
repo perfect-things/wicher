@@ -9,8 +9,8 @@ final class HUDMetricsTests: XCTestCase {
         XCTAssertEqual(m.rowHeight, 16)        // max(16, 10) + 0 padding
         XCTAssertEqual(m.appSize, 10)          // floor of 10
         XCTAssertEqual(m.separatorHeight, 9)   // floor of 9
-        XCTAssertEqual(m.panelWidth, 536)      // 440 + 16 * 6
-        XCTAssertEqual(m.appColumnWidth, 134)  // 25% of 536
+        XCTAssertEqual(m.panelWidth, 576)      // 40% of 1440, whatever the icon size
+        XCTAssertEqual(m.appColumnWidth, 144)  // 25% of 576
     }
 
     func testClampsAboveRanges() {
@@ -20,8 +20,8 @@ final class HUDMetricsTests: XCTestCase {
         XCTAssertEqual(m.rowHeight, 56 + 40 * 2)
         XCTAssertEqual(m.appSize, 26)          // 32 * 0.82, rounded
         XCTAssertEqual(m.separatorHeight, 24)  // 32 * 0.75
-        XCTAssertEqual(m.panelWidth, 776)      // 440 + 56 * 6
-        XCTAssertEqual(m.appColumnWidth, 194)  // 25% of 776
+        XCTAssertEqual(m.panelWidth, 576)      // 40% of 1440, whatever the icon size
+        XCTAssertEqual(m.appColumnWidth, 144)  // 25% of 576
     }
 
     func testRangeBoundsPassThrough() {
@@ -70,25 +70,40 @@ final class HUDMetricsTests: XCTestCase {
         XCTAssertNotEqual(on, off, "a toggle must rebuild the row pool")
     }
 
-    func testWidthScaleMultipliesTheIconDerivedWidth() {
+    func testWidthIsAShareOfTheScreen() {
         let base = HUDMetrics.make(iconSize: 32, textSize: 16, rowPadding: 7)
-        let narrow = HUDMetrics.make(iconSize: 32, textSize: 16, rowPadding: 7, widthScale: 80)
-        let wide = HUDMetrics.make(iconSize: 48, textSize: 16, rowPadding: 7, widthScale: 120)
-        XCTAssertEqual(base.panelWidth, 632)
-        XCTAssertEqual(narrow.panelWidth, (632 * 0.8).rounded())
-        XCTAssertEqual(wide.panelWidth, (728 * 1.2).rounded())    // still follows icon size
-        XCTAssertEqual(narrow.appColumnWidth, (narrow.panelWidth / 4).rounded(.down))   // keeps its share
+        XCTAssertEqual(base.panelWidth, (1440 * CGFloat(HUDMetrics.defaultWidthPercent) / 100).rounded())
+        let wide = HUDMetrics.make(iconSize: 32, textSize: 16, rowPadding: 7, widthPercent: 85, screenWidth: 1728)
+        XCTAssertEqual(wide.panelWidth, (1728 * 0.85).rounded())
+        let bigIcons = HUDMetrics.make(iconSize: 56, textSize: 16, rowPadding: 7, widthPercent: 85, screenWidth: 1728)
+        XCTAssertEqual(bigIcons.panelWidth, wide.panelWidth, "no longer follows the icon size")
+        XCTAssertEqual(HUDMetrics.make(iconSize: 32, textSize: 16, rowPadding: 7, widthPercent: 500).panelWidth,
+                       (1440 * 0.95).rounded(), "clamped")
+        XCTAssertEqual(wide.appColumnWidth, (wide.panelWidth / 4).rounded(.down))   // keeps its share
+    }
+
+    /// An old value (a share of the icon-derived width) becomes the share of
+    /// the screen that width took up.
+    func testLegacyWidthScaleConverts() {
+        // 44 pt icons: 704 pt base; 85% of it is 598.4 pt, 35% of 1728.
+        XCTAssertEqual(HUDMetrics.widthPercent(fromLegacyScale: 85, iconSize: 44, screenWidth: 1728), 35)
+        XCTAssertEqual(HUDMetrics.widthPercent(fromLegacyScale: 150, iconSize: 56, screenWidth: 800), 95, "clamped")
+        XCTAssertEqual(HUDMetrics.widthPercent(fromLegacyScale: 30, iconSize: 16, screenWidth: 2560), 20, "clamped")
+        XCTAssertEqual(HUDMetrics.widthPercent(fromLegacyScale: 85, iconSize: 44, screenWidth: 0),
+                       HUDMetrics.defaultWidthPercent)
     }
 
     func testNarrowestWidthStillLeavesRoomForATitle() {
         for names in [true, false] {
-            let m = HUDMetrics.make(iconSize: 56, textSize: 16, rowPadding: 7, widthScale: 0, showAppNames: names)
+            let m = HUDMetrics.make(iconSize: 56, textSize: 16, rowPadding: 7, widthPercent: 0, screenWidth: 400,
+                                    showAppNames: names)
             let used = 2 * m.listInset + HUDMetrics.rowLeadingInset
                 + (names ? m.appColumnWidth + HUDMetrics.appToIcon : 0)
                 + m.iconSize + HUDMetrics.iconToTitle + HUDMetrics.rowTrailingInset
             XCTAssertEqual(m.panelWidth - used, HUDMetrics.minTitleWidth, accuracy: 1)
         }
-        let small = HUDMetrics.make(iconSize: 16, textSize: 16, rowPadding: 7, widthScale: 30, showAppNames: false)
-        XCTAssertEqual(small.panelWidth, 194)    // 30% would be 161: the floor wins
+        let small = HUDMetrics.make(iconSize: 16, textSize: 16, rowPadding: 7, widthPercent: 20, screenWidth: 800,
+                                    showAppNames: false)
+        XCTAssertEqual(small.panelWidth, 194)    // 20% would be 160: the floor wins
     }
 }

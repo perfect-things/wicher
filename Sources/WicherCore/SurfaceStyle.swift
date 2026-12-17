@@ -35,6 +35,10 @@ struct RGBColor: Codable, Equatable, Sendable {
 
     static let black = RGBColor(red: 0, green: 0, blue: 0)
     static let white = RGBColor(red: 1, green: 1, blue: 1)
+    /// #888888
+    static let gray = RGBColor(red: 136.0 / 255, green: 136.0 / 255, blue: 136.0 / 255)
+    /// #555555
+    static let darkGray = RGBColor(red: 85.0 / 255, green: 85.0 / 255, blue: 85.0 / 255)
 
     init(red: Double, green: Double, blue: Double) {
         self.red = red
@@ -77,30 +81,100 @@ struct Tint: Codable, Equatable, Sendable {
 
     var alpha: Double { Double(opacity.clamped(to: Self.opacityRange)) / 100 }
 
+    /// The same look: equal opacity and nearly equal color (a color panel
+    /// round trip), or both at 0%, whatever their colors.
+    func looksLike(_ other: Tint) -> Bool {
+        opacity == other.opacity && (opacity == 0 || color.isClose(to: other.color))
+    }
+
     /// Nil at 0%: an untinted glass, not one tinted with a clear color.
     var nsColor: NSColor? {
         alpha == 0 ? nil : color.nsColor.withAlphaComponent(alpha)
     }
 }
 
-/// A surface's style plus its tint for each of Light and Dark mode.
+/// One mode's look of a surface: what it is drawn with, and its tint.
+struct Surface: Codable, Equatable, Sendable {
+    var style: SurfaceStyle
+    var tint: Tint
+
+    func looksLike(_ other: Surface) -> Bool { style == other.style && tint.looksLike(other.tint) }
+}
+
+/// A surface — the panel's background, or the selection highlight — for
+/// each of Light and Dark mode, each with its own style and tint.
 struct SurfaceAppearance: Codable, Equatable, Sendable {
+    var light: Surface
+    var dark: Surface
+
+    func surface(dark isDark: Bool) -> Surface { isDark ? dark : light }
+
+    func looksLike(_ other: SurfaceAppearance) -> Bool {
+        light.looksLike(other.light) && dark.looksLike(other.dark)
+    }
+
+    subscript(dark isDark: Bool) -> Surface {
+        get { isDark ? dark : light }
+        set { if isDark { dark = newValue } else { light = newValue } }
+    }
+
+    /// The default panel: glass, gray-tinted in Light mode (untinted glass
+    /// over a white window is nearly white) and untinted in Dark.
+    static let defaultBackground = SurfaceAppearance(
+        light: Surface(style: .glass, tint: Tint(color: .gray, opacity: 20)),
+        dark: Surface(style: .glass, tint: Tint(color: .black, opacity: 0)))
+    /// The List's default highlight: clear glass, faintly white in Light mode.
+    static let defaultHighlight = SurfaceAppearance(
+        light: Surface(style: .clearGlass, tint: Tint(color: .white, opacity: 20)),
+        dark: Surface(style: .clearGlass, tint: Tint(color: .white, opacity: 0)))
+    /// The Icons layout's default highlight: a solid dark gray tile behind the
+    /// icon in Light mode, faintly white clear glass in Dark.
+    static let defaultIconsHighlight = SurfaceAppearance(
+        light: Surface(style: .glass, tint: Tint(color: .darkGray, opacity: 100)),
+        dark: Surface(style: .clearGlass, tint: Tint(color: .white, opacity: 20)))
+}
+
+/// A layout's two surfaces. Each layout (List, Icons) has its own, in
+/// `Settings`.
+struct LayoutSurfaces: Codable, Equatable, Sendable {
+    var background: SurfaceAppearance
+    var highlight: SurfaceAppearance
+
+    /// What a section's reset button goes by: an equal look, not equal bits.
+    func looksLike(_ other: LayoutSurfaces) -> Bool {
+        background.looksLike(other.background) && highlight.looksLike(other.highlight)
+    }
+
+    static let defaultList = LayoutSurfaces(background: .defaultBackground, highlight: .defaultHighlight)
+    static let defaultIcons = LayoutSurfaces(background: .defaultBackground, highlight: .defaultIconsHighlight)
+
+    static func `default`(for layout: SwitcherLayout) -> LayoutSurfaces {
+        switch layout {
+        case .list: defaultList
+        case .icons: defaultIcons
+        }
+    }
+
+    /// The appearance for text on this layout's panel (`selected`: on the
+    /// highlight too): nil when the mode's own label colors already fit.
+    @MainActor
+    func textAppearance(selected: Bool, darkMode: Bool) -> NSAppearance? {
+        var tints = [background.surface(dark: darkMode).tint]
+        if selected { tints.append(highlight.surface(dark: darkMode).tint) }
+        return TextContrast.textAppearance(over: tints, darkMode: darkMode)
+    }
+}
+
+/// The stored form before surfaces were per layout and per mode: one style,
+/// a tint for each mode. Read once, to migrate (see `Settings`).
+struct LegacySurfaceAppearance: Codable, Equatable, Sendable {
     var style: SurfaceStyle
     var light: Tint
     var dark: Tint
 
-    func tint(dark isDark: Bool) -> Tint { isDark ? dark : light }
-
-    /// The look before styles were configurable: untinted glass in Dark mode,
-    /// and gray-tinted glass in Light mode, where untinted glass over a white
-    /// window is nearly white — like the system ⌘Tab switcher.
-    static let defaultBackground = SurfaceAppearance(style: .clearGlass,
-                                                     light: Tint(color: .black, opacity: 12),
-                                                     dark: Tint(color: .black, opacity: 0))
-    /// A pane of glass inside the panel's; darker than the panel in Light mode.
-    static let defaultHighlight = SurfaceAppearance(style: .glass,
-                                                    light: Tint(color: .black, opacity: 16),
-                                                    dark: Tint(color: .black, opacity: 0))
+    var migrated: SurfaceAppearance {
+        SurfaceAppearance(light: Surface(style: style, tint: light), dark: Surface(style: style, tint: dark))
+    }
 }
 
 /// Picks text that stays readable on whatever the user tinted things with.

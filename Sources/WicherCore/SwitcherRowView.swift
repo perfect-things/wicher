@@ -111,11 +111,13 @@ final class SwitcherRowView: NSView {
     private func applySelectionAppearance() {
         let settings = Settings.shared
         if isSelected {
-            highlightView = highlightView ?? SurfaceView.highlight(in: self, cornerRadius: metrics.rowCornerRadius)
-            highlightView?.surface = settings.highlightSurface
+            let surface = settings.listSurfaces.highlight
+            highlightView = highlightView
+                ?? SurfaceView.highlight(in: self, surface: surface, cornerRadius: metrics.rowCornerRadius)
+            highlightView?.surface = surface
         }
         highlightView?.isHidden = !isSelected
-        let text = SurfaceView.textAppearance(selected: isSelected)
+        let text = SurfaceView.textAppearance(.list, selected: isSelected)
         for field in [titleField, appField, noteField] { field.appearance = text }
     }
 
