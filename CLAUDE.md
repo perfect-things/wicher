@@ -245,6 +245,8 @@ from a view's `effectiveAppearance`. Glass is composited by the
 window server and spills a soft edge past its bounds, so the panel window is `HUDMetrics.windowMargin`
 larger than the glass on every side and has no window shadow — a window cut flush to
 the glass showed a square outline (shadow) and clipped glow patches at the corners.
+The margin is 48 pt because regular glass (Glass) also casts a soft shadow offset
+downward, fading out ~40 pt below the panel; at 24 pt it was cut off into a hard band.
 Non-glass panels get a soft layer shadow from their `SurfaceView` instead. Rows and
 icon cells make their highlight `SurfaceView` lazily, on first selection.
 Rows are re-placed on the scroll view's clip-view frame changes, not in `layout()`:

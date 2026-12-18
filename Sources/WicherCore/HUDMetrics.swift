@@ -28,7 +28,9 @@ struct HUDMetrics: Equatable {
     /// Transparent space between the panel window's edge and the visible
     /// panel. Liquid Glass renders a soft edge slightly *outside* its bounds;
     /// with the window cut flush to the glass, the window's square corners
-    /// clipped that edge into visible patches.
+    /// clipped that edge into visible patches. Regular glass (the Glass style)
+    /// also casts a soft shadow offset downward that fades out ~40 pt below
+    /// it: at 24 pt the window cut it off into a hard-edged band.
     let windowMargin: CGFloat
     /// The panel window's size for a given visible panel height.
     func windowSize(panelHeight: CGFloat) -> CGSize {
@@ -108,7 +110,7 @@ struct HUDMetrics: Equatable {
         )
     }
 
-    static let glassWindowMargin: CGFloat = 24
+    static let glassWindowMargin: CGFloat = 48
 }
 
 extension Comparable {
