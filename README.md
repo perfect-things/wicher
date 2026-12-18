@@ -12,8 +12,13 @@
 
 A tiny macOS **window switcher**: an ⌘Tab-style HUD that lists *windows*, not just apps, with type-to-search.
 
-<img src="Resources/list.png" alt="List view" width=600>
-<img src="Resources/icons.png" alt="Icons view" width=600>
+<img src="Resources/icons.png" alt="Icons view" width=800>
+
+<a href="Resources/list.png"><img src="Resources/list.png" alt="List view" height=140></a>
+<a href="Resources/settings-general.png"><img src="Resources/settings-general.png" alt="Settings: General" height=140></a>
+<a href="Resources/settings-appearance.png"><img src="Resources/settings-appearance.png" alt="Settings: Appearance" height=140></a>
+<a href="Resources/settings-switchers.png"><img src="Resources/settings-switchers.png" alt="Settings: Switchers" height=140></a>
+<a href="Resources/settings-exceptions.png"><img src="Resources/settings-exceptions.png" alt="Settings: Exceptions" height=140></a>
 
 
 
