@@ -1,5 +1,5 @@
 > [!CAUTION]
-> This is a vibe-coded app. 
+> This is a vibe-coded app.
 > You should not use it if you don't understand the risk!
 
 > [!NOTE]
@@ -62,3 +62,7 @@ open Wicher.app
 Or use the `justfile` (`just` lists the tasks). Run
 `scripts/make-signing-identity.sh` once so the Accessibility grant survives
 rebuilds; otherwise the app is ad-hoc signed and macOS re-asks each time.
+
+## License
+
+[GPL-3.0-or-later](LICENSE)
