@@ -673,7 +673,7 @@ final class WindowEnumerator: @unchecked Sendable {
         let cached = iconCache[key]
         lock.unlock()
         if let cached { return cached }
-        guard let icon = app.icon else { return nil }
+        guard let icon = ExecutableIcon.icon(for: app) else { return nil }
         lock.lock()
         iconCache[key] = icon
         lock.unlock()

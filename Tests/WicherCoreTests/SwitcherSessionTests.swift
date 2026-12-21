@@ -196,24 +196,45 @@ final class SwitcherSessionTests: XCTestCase {
         XCTAssertEqual(labels(s), ["x1"])
     }
 
-    // MARK: - App-name-only scoring
+    // MARK: - Search scoring
 
-    /// Query "ab" against the app name "ab" scores 31, so an app-name-only hit
-    /// ranks at 26. Each extra trailing character in a title costs one point:
-    /// "abcdef" scores 27 and beats it, "abcdefgh" scores 25 and loses.
-    func testAppNameOnlyMatchScoresFiveBelowTitleMatch() {
-        XCTAssertEqual(FuzzyMatcher.match(query: "ab", candidate: "ab")?.score, 31)
-        XCTAssertEqual(FuzzyMatcher.match(query: "ab", candidate: "abcdef")?.score, 27)
-        XCTAssertEqual(FuzzyMatcher.match(query: "ab", candidate: "abcdefgh")?.score, 25)
-
-        var s = session([window("abcdefgh", app: "x"),
+    /// A title prefix beats the same prefix in an app name (scored 5 lower),
+    /// which beats a word-start title hit; ties keep the list order.
+    func testAppNameMatchScoresFiveBelowTitleMatch() {
+        var s = session([window("xx ab", app: "x"),
                          window("zz", app: "ab"),
                          window("abcdef", app: "x")])
         s.appendToQuery("a")
         s.appendToQuery("b")
-        XCTAssertEqual(labels(s), ["abcdef", "zz", "abcdefgh"])
+        XCTAssertEqual(labels(s), ["abcdef", "zz", "xx ab"])
         guard case let .item(_, ranges, _) = s.rows[1] else { return XCTFail() }
         XCTAssertEqual(ranges, [], "app-name-only match highlights nothing in the title")
+    }
+
+    /// A strong app-name match wins over a weak (scattered) title match, but
+    /// the title's matched letters are still highlighted.
+    func testAppNameBeatsScatteredTitle() {
+        var s = session([window("a big notebook", app: "x"),
+                         window("general", app: "Slack"),
+                         window("s and l", app: "y")])
+        s.appendToQuery("s")
+        s.appendToQuery("l")
+        XCTAssertEqual(labels(s), ["general", "s and l"])
+    }
+
+    /// Two letters: letters together and early first, scattered last.
+    func testShortQueryPrefersContiguousAndEarly() {
+        var s = session([window("app 123 with s and l in it", app: "x"),
+                         window("Messages – slack", app: "x"),
+                         window("Island", app: "x"),
+                         window("Slack", app: "x"),
+                         window("S L", app: "x")])
+        s.appendToQuery("s")
+        s.appendToQuery("l")
+        XCTAssertEqual(labels(s), ["Slack", "Messages – slack", "Island",
+                                   "S L", "app 123 with s and l in it"])
+        guard case let .item(_, ranges, _) = s.rows[1] else { return XCTFail() }
+        XCTAssertEqual(ranges, [NSRange(location: 11, length: 2)], "highlights the word, not the first s")
     }
 }
 

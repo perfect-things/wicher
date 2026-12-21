@@ -173,15 +173,16 @@ struct SwitcherSession {
             let pool = WindowGrouping.searchPool(for: profile, enumeration: enumeration,
                                                  activeAppPID: activeAppPID, display: display,
                                                  exceptions: exceptions)
-            var scored: [(info: WindowInfo, ranges: [NSRange], score: Int)] = []
-            for w in pool {
-                if let r = FuzzyMatcher.match(query: query, candidate: w.displayTitle) {
-                    scored.append((w, r.ranges, r.score))
-                } else if let r = FuzzyMatcher.match(query: query, candidate: w.appName) {
-                    scored.append((w, [], r.score - 5))
-                }
+            // A window scores the better of its title and its app name (5
+            // lower); only a title match is highlighted. Ties keep pool order.
+            var scored: [(info: WindowInfo, ranges: [NSRange], score: Int, order: Int)] = []
+            for (i, w) in pool.enumerated() {
+                let title = FuzzyMatcher.match(query: query, candidate: w.displayTitle)
+                let app = FuzzyMatcher.match(query: query, candidate: w.appName).map { $0.score - 5 }
+                guard let score = [title?.score, app].compactMap({ $0 }).max() else { continue }
+                scored.append((w, title?.ranges ?? [], score, i))
             }
-            scored.sort { $0.score > $1.score }
+            scored.sort { ($0.score, -$0.order) > ($1.score, -$1.order) }
             for s in scored {
                 let note = WindowGrouping.note(for: s.info, profile: profile, enumeration: enumeration,
                                                display: display, exceptions: exceptions)

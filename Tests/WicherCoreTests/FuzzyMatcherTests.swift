@@ -63,4 +63,17 @@ final class FuzzyMatcherTests: XCTestCase {
         XCTAssertEqual(r?.ranges, [NSRange(location: 2, length: 1),
                                    NSRange(location: 5, length: 1)])
     }
+
+    func testTiers() {
+        func score(_ c: String) -> Int { FuzzyMatcher.match(query: "sl", candidate: c)!.score }
+        XCTAssertGreaterThan(score("Slack — a very long window title here"), score("my slack"))   // prefix > word start
+        XCTAssertGreaterThan(score("a very long window title — slack"), score("Island"))         // word start > mid-word
+        XCTAssertGreaterThan(score("a very long window title with island"), score("s l"))        // substring > scattered
+        XCTAssertGreaterThan(score("my slack"), score("my long slack"))                          // earlier wins
+    }
+
+    func testPrefersWordStartOccurrence() {
+        let r = FuzzyMatcher.match(query: "sl", candidate: "Island slack")
+        XCTAssertEqual(r?.ranges, [NSRange(location: 7, length: 2)])
+    }
 }

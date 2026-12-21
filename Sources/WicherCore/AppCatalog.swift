@@ -119,6 +119,7 @@ enum AppIcons {
             }
             return NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.icon
         }
-        return NSWorkspace.shared.runningApplications.first { $0.localizedName == app.name }?.icon
+        return NSWorkspace.shared.runningApplications.first { $0.localizedName == app.name }
+            .flatMap(ExecutableIcon.icon(for:))
     }
 }

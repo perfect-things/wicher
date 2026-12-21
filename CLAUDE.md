@@ -347,6 +347,12 @@ At launch `SwitcherController.warmUp()` renders a dummy session into the hidden 
   (`WindowAssembly.frontmostRow`): a fullscreen app's toolbar strips sit above its window
   at layer 0, and stamping one left the real row unstamped, near the end of the list.
   An app activated before its Space switch shows its windows is retried briefly (`retryStamp`).
+- **Bare-executable icons** (`ExecutableIcon`): an app with no bundle id (Homebrew's
+  `mpv`) gets the generic "exec" icon from `NSRunningApplication.icon`; the icon ⌘Tab shows
+  is set at runtime and readable only by the Dock. So `icon(for:)` (cache miss only — plain
+  file stats, no IPC) looks for the freedesktop icon by the binary's name under its
+  symlink-resolved prefix (`share/icons/hicolor/{scalable,NxN}/apps`, `share/pixmaps`),
+  inset to the 824/1024 icon grid, else falls back to `app.icon`.
 - **Dock badges** (`DockBadges`): read from the Dock's AX tree (`AXStatusLabel` and
   `AXURL` on each `AXApplicationDockItem`, one batched read per item, ~35 ms for the Dock)
   at the end of each **full pass** only, and only while a layout's "Show badges" is on
@@ -382,4 +388,8 @@ At launch `SwitcherController.warmUp()` renders a dummy session into the hidden 
 - Esc clears a non-empty search; with none, it closes the panel.
 - Typing switches to a flat, `FuzzyMatcher`-scored list with no separator (bottom-group
   windows keep their notes); matched
-ranges are colored (`NSColor.searchMatch`, pastel amber). An app-name-only match is scored 5 lower than a title match.
+ranges are colored (`NSColor.searchMatch`, pastel amber). `FuzzyMatcher` ranks in tiers —
+prefix > word-start substring > any substring > scattered subsequence — an earlier
+occurrence winning within a tier and length only breaking ties, so `sl` puts "Slack"
+before a title with an s and an l somewhere. A window scores the better of its title and
+its app name (5 lower); only title matches are highlighted; ties keep list order.
